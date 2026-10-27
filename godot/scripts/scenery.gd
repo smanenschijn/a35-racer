@@ -174,6 +174,11 @@ func build() -> void:
 			"stork": _stork(p)
 			"twence": _twence(p)
 			"kristalbad": _kristalbad(p)
+			"stadhuis": _town_hall(p)
+			"basiliek": _basilica(p)
+			"grotekerk": _old_church(p)
+			"museum": _museum(p)
+			"saxion": _tower_block(p)
 	b.root.add_child(root)
 
 
@@ -933,6 +938,78 @@ func _kristalbad(p: Dictionary) -> void:
 	for k in 16:
 		b.add_mesh(_box(0.3, 1.6, 0.3), g * Transform3D(Basis(), Vector3(40, 0.8, -k * 10 - 2)), _m("4a3424", 0.9))
 	_company_sign(g, "KRISTALBAD", Color("2a7ab8"), Color.WHITE, Vector3(-150, 3.2, 4), 6)
+
+
+# ------------------------------------------------------------------ town centres (Raalte, Hengelo, Enschede)
+
+## A town hall in Dutch 1930s brick: a long block and a tall square clock tower with a copper cap.
+func _town_hall(p: Dictionary) -> void:
+	var g := _ground_xf(p.s, p.d)
+	var brick := _m("8a4a32", 0.95)
+	b.add_mesh(_box(56, 16, 18), g * Transform3D(Basis(), Vector3(-14, 8, -6)), brick)
+	b.add_mesh(_box(56.6, 1.2, 18.6), g * Transform3D(Basis(), Vector3(-14, 16.4, -6)), _m("d8d2c4", 0.8))
+	b.add_mesh(_box(10, 58, 10), g * Transform3D(Basis(), Vector3(18, 29, 0)), brick)
+	b.add_mesh(_cyl(0.0, 7.6, 12, 4), g * Transform3D(Basis(Vector3.UP, PI / 4), Vector3(18, 64, 0)), _m("4f7a68", 0.55, 0.4))
+	var clock := _cyl(2.2, 2.2, 0.2, 20)
+	for k in 4:
+		var a := k * PI / 2
+		b.add_mesh(clock, g * Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, PI / 2), Vector3(18 + sin(a) * 5.1, 50, cos(a) * 5.1)), _m("efe8d6", 0.4))
+	# Rows of tall windows.
+	for k in 9:
+		b.add_mesh(_box(2.4, 8, 0.2), g * Transform3D(Basis(), Vector3(-38 + k * 6, 8, 3.05)), _m("26323b", 0.15, 0.3))
+	_company_sign(g, String(p.name).to_upper(), Color("123f8c"), Color.WHITE, Vector3(-14, 3.2, 8), 10)
+
+
+## A big brick church with a very tall tower and spire (Sint-Lambertusbasiliek, the church in Raalte).
+func _basilica(p: Dictionary) -> void:
+	var g := _ground_xf(p.s, p.d)
+	var brick := _m("7a4030", 0.95)
+	var slate := _m("2c2f33", 0.8)
+	b.add_mesh(_box(22, 18, 54), g * Transform3D(Basis(), Vector3(0, 9, -32)), brick)
+	var roof := PrismMesh.new()
+	roof.size = Vector3(23, 12, 54.5)
+	b.add_mesh(roof, g * Transform3D(Basis(), Vector3(0, 24, -32)), slate)
+	b.add_mesh(_box(34, 16, 12), g * Transform3D(Basis(), Vector3(0, 8, -40)), brick) # transept
+	b.add_mesh(_box(10, 46, 10), g * Transform3D(Basis(), Vector3(0, 23, 0)), brick)
+	b.add_mesh(_cyl(0.0, 6.5, 34, 8), g * Transform3D(Basis(Vector3.UP, PI / 8), Vector3(0, 63, 0)), slate)
+	b.add_mesh(_cyl(0.06, 0.06, 4, 4), g * Transform3D(Basis(), Vector3(0, 81.5, 0)), _m("c9a227", 0.3, 0.9))
+	for k in 4:
+		var a := k * PI / 2
+		b.add_mesh(_cyl(1.6, 1.6, 0.15, 16), g * Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, PI / 2), Vector3(sin(a) * 5.1, 38, cos(a) * 5.1)), _m("e8e2cf", 0.5))
+	for k in 6:
+		b.add_mesh(_box(0.2, 7, 2.4), g * Transform3D(Basis(), Vector3(11.05, 9, -12 - k * 8)), _m("2a3b55", 0.2, 0.3))
+
+
+## Enschede's Grote Kerk on the Oude Markt: grey sandstone, a squat tower with a short spire.
+func _old_church(p: Dictionary) -> void:
+	var g := _ground_xf(p.s, p.d)
+	var stone := _m("9c968a", 0.95)
+	b.add_mesh(_box(18, 14, 40), g * Transform3D(Basis(), Vector3(0, 7, -24)), stone)
+	var roof := PrismMesh.new()
+	roof.size = Vector3(19, 10, 40.5)
+	b.add_mesh(roof, g * Transform3D(Basis(), Vector3(0, 19, -24)), _m("3a3d42", 0.8))
+	b.add_mesh(_box(11, 34, 11), g * Transform3D(Basis(), Vector3(0, 17, 0)), stone)
+	b.add_mesh(_cyl(0.0, 4.5, 14, 4), g * Transform3D(Basis(Vector3.UP, PI / 4), Vector3(0, 41, 0)), _m("3a3d42", 0.7))
+
+
+## Rijksmuseum Twenthe: a long low 1930s museum with a pale portico.
+func _museum(p: Dictionary) -> void:
+	var g := _ground_xf(p.s, p.d)
+	b.add_mesh(_box(70, 11, 24), g * Transform3D(Basis(), Vector3(0, 5.5, -12)), _m("b09070", 0.9))
+	b.add_mesh(_box(20, 13, 6), g * Transform3D(Basis(), Vector3(0, 6.5, 2)), _m("e2dccb", 0.8))
+	for k in 6:
+		b.add_mesh(_cyl(0.6, 0.6, 11, 10), g * Transform3D(Basis(), Vector3(-8 + k * 3.2, 5.5, 5.4)), _m("efe9db", 0.7))
+	_company_sign(g, "RIJKSMUSEUM TWENTHE", Color("6b3a1e"), Color.WHITE, Vector3(0, 2.6, 9), 8)
+
+
+## A Saxion-style high-rise: glass and white bands, with the name on top.
+func _tower_block(p: Dictionary) -> void:
+	var g := _ground_xf(p.s, p.d)
+	b.add_mesh(_box(26, 64, 20), g * Transform3D(Basis(), Vector3(0, 32, 0)), _m("2f4352", 0.12, 0.5))
+	for k in 16:
+		b.add_mesh(_box(26.3, 0.6, 20.3), g * Transform3D(Basis(), Vector3(0, 3 + k * 4, 0)), _m("e8e8e4", 0.6))
+	var sign_m := _tex_m(Tex.brand(String(p.name).to_upper(), Color("e4002b"), Color.WHITE), 0.8)
+	b.add_mesh(_quad(18, 6), g * Transform3D(Basis(), Vector3(0, 60, 10.2)), sign_m, false)
 
 
 # ------------------------------------------------------------------ runtime
