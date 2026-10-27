@@ -45,7 +45,7 @@ func _initialize() -> void:
 	vp.disable_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var logo := Logo.new()
-	logo.font = load("res://assets/fonts/Bangers-Regular.ttf")
+	logo.font = load("res://assets/fonts/Bangers-A35.ttf")
 	logo.size = Vector2(W, H)
 	vp.add_child(logo)
 	root.add_child(vp)

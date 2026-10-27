@@ -196,7 +196,7 @@ static func for_car(id: String, box: Vector4, hw: float) -> Texture2D:
 	if _cache.has(key):
 		return _cache[key]
 	Tex._fonts()
-	var num_font: Font = load("res://assets/fonts/RussoOne-Regular.ttf")
+	var num_font: Font = load("res://assets/fonts/RussoOne-A35.ttf")
 	var tex := Tex.paint(SIZE, 3 * ROW, func(c: Control) -> void:
 		c.draw_rect(Rect2(0, 0, SIZE, 3 * ROW), Color(0, 0, 0, 0))
 		for mirror in [false, true]:

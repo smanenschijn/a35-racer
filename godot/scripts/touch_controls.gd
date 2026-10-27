@@ -24,7 +24,7 @@ var _font: Font
 func _ready() -> void:
 	layer = 4
 	enabled = Config.is_touch()
-	_font = load("res://assets/fonts/RussoOne-Regular.ttf")
+	_font = load("res://assets/fonts/RussoOne-A35.ttf")
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
