@@ -39,7 +39,7 @@ func _ready() -> void:
 	_add("left", "◀", Control.PRESET_BOTTOM_LEFT, Vector2(18 * k, -24 * k - steer), Vector2(steer, steer), circle, 26 * k)
 	_add("right", "▶", Control.PRESET_BOTTOM_LEFT, Vector2(18 * k + steer + 14 * k, -24 * k - steer), Vector2(steer, steer), circle, 26 * k)
 	# Right: action diamond like a controller's face buttons — NITRO under the thumb, REM left,
-	# RAM right, DRIFT on top, SLOW small in the top-left corner.
+	# RAM right, DRIFT on top, SLOW small top-left and TOET small bottom-left.
 	var d := (60.0 if phone else 76.0) * k
 	var cell := d * 0.78
 	var pad := Vector2(-(14 if phone else 18) * k - 3 * cell, -(14 if phone else 24) * k - 3 * cell) # top-left of the 3×3 grid
@@ -52,6 +52,8 @@ func _ready() -> void:
 	_add("nitro", "NITRO", Control.PRESET_BOTTOM_RIGHT, at.call(1, 2, d), Vector2(d, d), circle, fs + k)
 	var slow := d * 0.62
 	_add("slow", "SLOW", Control.PRESET_BOTTOM_RIGHT, pad, Vector2(slow, slow), circle, (8.0 if phone else 9.0) * k)
+	# The melody horn, small in the bottom-left corner of the diamond (next to NITRO).
+	_add("honk", "TOET", Control.PRESET_BOTTOM_RIGHT, pad + Vector2(0, 3 * cell - slow), Vector2(slow, slow), circle, (8.0 if phone else 9.0) * k)
 	# Gas pedal left of the diamond, only while auto-gas is off.
 	var gas := (Vector2(74, 92) if phone else Vector2(92, 116)) * k
 	_add("gas", "GAS", Control.PRESET_BOTTOM_RIGHT, Vector2(pad.x - 14 * k - gas.x, pad.y + 3 * cell - gas.y), gas, int(20 * k), (16.0 if phone else 19.0) * k)
@@ -164,6 +166,8 @@ func _input(e: InputEvent) -> void:
 				input.press("reset")
 			"slow":
 				input.press("bulletTime")
+			"honk":
+				input.press("honk")
 			"ram":
 				input.press("ramAuto")
 			"auto":

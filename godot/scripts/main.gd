@@ -212,7 +212,7 @@ func _setup_world() -> void:
 	sun.light_energy = 1.7
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 140.0
+	sun.directional_shadow_max_distance = 90.0 if OS.has_feature("web") else 140.0
 	sun.shadow_bias = 0.1
 	sun.shadow_normal_bias = 2.0
 	sun.transform = Transform3D(Basis.looking_at(-_sun_dir, Vector3.UP), Vector3.ZERO)

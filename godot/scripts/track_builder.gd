@@ -6,6 +6,8 @@ extends RefCounted
 ## or past the far plane is skipped and the draw calls stay low on a phone.
 
 const CELL := 1000.0
+## The browser gets a lighter world: fewer trees and animals, no tree shadows, shorter view of small things.
+static var LITE := OS.has_feature("web")
 # Cross-section shorthands (see Config).
 const PAVED := Config.PAVED
 const OPP_IN := Config.OPP_IN
@@ -166,7 +168,15 @@ func _flush() -> void:
 		if e.mat != null:
 			mmi.material_override = e.mat
 		mmi.position = o
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if e.cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Small things (posts, cones, cows, reeds) vanish sooner than trees and buildings. The range is
+		# measured to the cell's centre, so it leaves half a cell of slack.
+		var big := (e.mesh as Mesh).get_aabb().size
+		var small := maxf(big.x, maxf(big.y, big.z)) < 3.0
+		mmi.visibility_range_end = (1100.0 if small else 2100.0) * (0.8 if LITE else 1.0)
+		var shadows: bool = e.cast and not (LITE and small)
+		if LITE and e.mat == Props.foliage_material():
+			shadows = false
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mmi)
 	_multi.clear()
 
@@ -923,7 +933,7 @@ func _trees() -> void:
 			if _blocked(s, side):
 				continue
 			var density := 0.5 + 0.5 * sin(s / 70 + side * 2.1) * sin(s / 23 + side)
-			if randf() > density * 0.62:
+			if randf() > density * (0.38 if LITE else 0.62):
 				continue
 			var left_near := LEFT_SINGLE - 6.0 if t.is_single(s) else LEFT_DUAL - 6.0
 			var near := VERGE + 7.0 + t.height_at(s) * 1.8 if side > 0 else left_near - t.height_at(s) * 1.8
@@ -966,7 +976,7 @@ func _farms() -> void:
 	var t := track
 	var placed := 0
 	for tries in 110 * 4:
-		if placed >= 110:
+		if placed >= (70 if LITE else 110):
 			break
 		var s := 150 + randf() * (t.length - 300)
 		var side := 1 if randf() < 0.5 else -1
@@ -1002,7 +1012,7 @@ func _farmland() -> void:
 	var t := track
 	var cows := 0
 	for tries in 90 * 4:
-		if cows >= 90:
+		if cows >= (50 if LITE else 90):
 			break
 		var s := 200 + randf() * (t.length - 400)
 		var side := 1 if randf() < 0.5 else -1

@@ -146,6 +146,34 @@ def flash():
     return x * exp_ramp(0.25, 0.001, 0.2, n)
 
 
+def crossing_bell():
+    """Level crossing bell: one bright metallic strike (the game repeats it)."""
+    t = t_axis(0.42)
+    partials = [(1046, 1.0), (2410, 0.5), (3870, 0.3), (5230, 0.15)]
+    x = sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t * (7 + f / 900)) for f, a in partials)
+    return x * np.minimum(1, t / 0.002)
+
+
+def train_horn():
+    """Two-tone train horn (a long low chord), with a soft attack and release."""
+    t = t_axis(1.5)
+    env = np.minimum(1, t / 0.06) * np.minimum(1, (1.5 - t) / 0.25)
+    x = sum(saw(phase_of(np.full(len(t), f)) + k * 0.13) for k, f in enumerate((311, 370, 466)))
+    return lowpass(x, 1400) * env
+
+
+def clank():
+    """A loose car part kicked across the road: a metal clatter."""
+    t = t_axis(0.35)
+    hits = np.zeros_like(t)
+    for start, amp in ((0.0, 1.0), (0.09, 0.6), (0.17, 0.4)):
+        tt = np.clip(t - start, 0, None)
+        on = t >= start
+        ring = sum(np.sin(2 * np.pi * f * tt) for f in (430, 815, 1290, 2050)) / 4
+        hits += on * amp * (ring + rng.normal(0, 0.5, len(t))) * np.exp(-tt * 30)
+    return hits
+
+
 def engine_loop():
     # Two detuned saws (0 and ~9 cents) and a square an octave down, at 100 Hz: the game sets
     # pitch_scale = rpm frequency / 100. 2 s holds whole cycles of every partial, so it loops cleanly.
@@ -184,3 +212,6 @@ if __name__ == '__main__':
     write('engine', engine_loop(), 0.8)
     write('noise', noise_loop(), 0.8)
     write('siren', siren_loop(), 0.8)
+    write('bell', crossing_bell(), 0.5)
+    write('train_horn', train_horn(), 0.6)
+    write('clank', clank(), 0.6)
