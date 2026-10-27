@@ -14,6 +14,10 @@ var _recover_timer := 0.0
 var _brake_tap_timer := 3 + randf() * 5
 var _brake_tap := 0.0
 var _rail_avoid := 0.0
+var _blocked_t := 0.0
+var _honk_cool := 0.0
+## Set when stuck behind traffic for a moment (Race honks for us).
+var wants_honk := false
 ## Set when the AI wants to be reset onto the road.
 var needs_reset := false
 
@@ -91,6 +95,12 @@ func update(dt: float, track: Track, others: Array, player: Vehicle) -> void:
 	var closing := maxf(0.0, spd - ahead.along_speed) if ahead != null else 0.0
 	var blocked := ahead_slower and ahead_ds < 12 + closing * (0.8 + look_time) and not shunting
 
+	# Stuck behind slow traffic for a second: lean on the horn.
+	_honk_cool -= dt
+	_blocked_t = _blocked_t + dt if blocked and ahead != null and not ahead.is_racer else 0.0
+	if _blocked_t > 1.0 and _honk_cool <= 0:
+		wants_honk = true
+		_honk_cool = 6.0 + randf() * 4.0
 	var lane_changed := false
 	if blocked and _lane_timer <= 0:
 		var lanes := Config.LANE_CENTERS.duplicate()

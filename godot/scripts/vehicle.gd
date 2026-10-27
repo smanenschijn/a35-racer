@@ -43,6 +43,10 @@ static var _wreckTotal := 0.0
 static var _yawResponse := 0.0
 
 
+## Weather (Atmosphere): less grip for everybody on a wet road.
+static var weather_grip := 1.0
+
+
 ## Refresh the cached tuning values (call after changing Config.T).
 static func tune() -> void:
 	_aiDamageFactor = Config.T.aiDamageFactor
@@ -350,7 +354,7 @@ func update(dt: float, time: float, track: Track, events: EventBus, others: Arra
 	v_f = wx * fx + wz * fz
 	v_l = wx * -fz + wz * fx
 
-	var grip: float = _grip * _grip_factor * (1 - 0.45 * rear) * (0.8 if wheel_lost != 0.0 else 1.0)
+	var grip: float = _grip * _grip_factor * (1 - 0.45 * rear) * (0.8 if wheel_lost != 0.0 else 1.0) * weather_grip
 	if act and inp.handbrake:
 		grip = _handbrakeGrip
 	elif absf(v_l) > 3.5:

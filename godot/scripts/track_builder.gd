@@ -27,6 +27,8 @@ var _multi := {}
 var _mat_ids := {}
 var _fr := Track.Frame.new()
 var grass_mat: Material
+## The carriageway materials (Atmosphere makes them wet in the rain).
+var road_mats: Array = []
 ## Junctions, slip roads, railways and points of interest (built from the route's OSM extras).
 var scenery: Scenery
 
@@ -268,6 +270,7 @@ func build() -> Node3D:
 	var rail_m := mat(Color.WHITE, 0.45, 0.7, Tex.rail())
 	rail_m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var road_single := mat(Color.WHITE, 0.82, 0.05, Tex.single_road())
+	road_mats = [road, road_single]
 
 	# Cross-section runs: dual (motorway-style, separate carriageways) and single
 	# (one carriageway, oncoming traffic in the left lane, no median).

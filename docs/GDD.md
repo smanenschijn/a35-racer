@@ -2,18 +2,18 @@
 
 > *Gas geaven, beuken, winnen!* Van Salland naar Twente.
 
-Versie 0.1, 5 oktober 2026. Opgesteld na het intake-interview.
+Versie 0.2, 27 oktober 2026. Opgesteld na het intake-interview, bijgewerkt na de glow-up (M6).
 
 ---
 
 ## 1. Concept
 
-**A35 Racer** is een arcade-racegame in de browser. Het combineert het beuken van *Destruction Derby* met het snelweg-racen van *A2 Racer*. Je racet over de N35 en de A35 van Raalte naar Enschede, verdeeld over vijf etappes die naadloos in elkaar overgaan, zoals in *Cruis'n USA*. Plaatsnaamborden markeren de overgangen. Je ontwijkt verkeer en politie en probeert je tegenstanders de vangrail in te duwen.
+**A35 Racer** is een arcade-racegame voor de browser, iPhone, iPad en macOS (Godot 4). Het combineert het beuken van *Destruction Derby* met het snelweg-racen van *A2 Racer*. Je racet over de N35 en de A35 van Raalte naar Enschede, verdeeld over vijf etappes die naadloos in elkaar overgaan, zoals in *Cruis'n USA*. Plaatsnaamborden markeren de overgangen. Je ontwijkt verkeer en politie en probeert je tegenstanders de vangrail in te duwen.
 
 | | |
 |---|---|
 | **Genre** | Arcade racing / vehicular combat |
-| **Platform** | Webbrowser (desktop en mobiel) |
+| **Platform** | Godot 4: webbrowser (desktop en mobiel, eigen domein via Dokploy), iPhone, iPad en macOS |
 | **Spelers** | Singleplayer tegen 7 AI-tegenstanders |
 | **Inspiratie** | Destruction Derby, A2 Racer, Need for Speed 2 SE, Cruis'n USA |
 | **Toon** | Nederlands, met Twentse en Sallandse humor |
@@ -134,7 +134,8 @@ Voorbeelden van taunts: *"Gas geaven!"*, *"Kump wal goed!"*, *"Wat mot dat noe?"
 ## 5. Presentatie
 
 - **Visuele stijl:** moderne arcade zoals het conceptplaatje. Felle kleuren, bloom, vonken, motion blur en speed lines.
-- **Licht:** **zonsondergang** in alle etappes, het gouden uur. Landmarks zoals de Grolsj Veste zijn verlicht.
+- **Licht en weer:** de race loopt van de middag de nacht in. Etappe 1 gouden uur, 2 zomermiddag, 3 regen (natte, gladdere weg), 4 het blauwe uur, 5 nacht met koplampen, verlichte ramen en lantaarns.
+- **Carbage Run-sfeer:** elke auto heeft gekke uitrusting (fiets op het dak, hooibaal en koeienvanger, koffers met tuinkabouter, stierenhoorns, bazooka-uitlaat met neon), stickers, roest en primer. Alles kan er in een crash af vliegen.
 - **Muziek:** eigen nummers in de stijl van 90s Nederlandse eurodance en happy hardcore, met Nederlandstalige zang door een vrouwenstem over de route en het beuken. Gemaakt met een AI-muziekplatform; teksten en stijlomschrijvingen staan in [muziek.md](muziek.md).
 - **Geluid:** het motorgeluid wordt gesynthetiseerd met de Web Audio API (toerental-afhankelijk). Verder crashes, metaalgeschraap langs de vangrail, sirenes en een omroeper met Twentse kreten.
 - **Taal:** Nederlands met Twentse humor.
@@ -153,17 +154,14 @@ Online leaderboards en multiplayer vallen voorlopig buiten de scope.
 
 | Onderdeel | Keuze |
 |---|---|
-| Taal / build | TypeScript + Vite |
-| Rendering | Three.js + `postprocessing` (bloom, motion blur, tone mapping) |
+| Engine | Godot 4.7 (GDScript); renderer *mobile* op iPhone/iPad/Mac, *compatibility* (WebGL 2) in de browser |
 | Physics | Eigen arcade-physics, geen physics-engine (zie hieronder) |
-| Audio | Web Audio API |
-| Invoer | Keyboard events, Gamepad API, touch-overlay |
-| Tuning | `lil-gui` debugpaneel om handling en AI live af te stellen |
-| Assets | CC0-packs (Kenney, Quaternius, Poly Haven) plus gestileerde landmarks in code, later te vervangen door betere modellen |
-| Route-data | OpenStreetMap-export van de N35/A35, omgezet naar een wegspline |
-| Hosting | Git-repo op GitHub, automatische deploy naar **GitHub Pages** via Actions |
+| Modellen | Auto's en landmarks procedureel gebouwd in Blender (`blender/`), landschap, gebouwen en herkenningspunten procedureel in Godot (`props.gd`, `scenery.gd`) |
+| Route-data | OpenStreetMap: de N35/A35 plus kruisingen, verkeerslichten, op- en afritten, spoorlijnen en herkenningspunten (Overpass en Nominatim, zie `tools/osm/`) |
+| Audio | Gerenderde synth-samples (`scripts/gen_sfx.py`) met live filters, AI-muziek |
+| Uitrol | Web: `Dockerfile` (Godot-export + nginx) voor Dokploy; iPhone/iPad: `scripts/ios-deploy.sh`; Mac: `scripts/macos-build.sh` |
 
-**Physics-aanpak:** de weg is een spline. Auto's rijden in weg-coördinaten: de afstand langs de weg plus de zijwaartse positie. De vangrail is dan een eenvoudige zijwaartse grens met een stevige botsrespons, en dat maakt railing-takedowns robuust en goed af te stellen. Auto-tegen-auto-botsingen worden afgehandeld als georiënteerde rechthoeken (2D-OBB) met impuls en draaiing. Hoogte (heuvels, bruggen) komt uit de spline. Zo krijg je een NFS2SE-gevoel: auto's met gewicht, driften met de handrem, en stevige maar vergevingsgezinde botsingen.
+**Physics-aanpak:** de weg is een spline. Auto's rijden in weg-coördinaten: de afstand langs de weg plus de zijwaartse positie. De vangrail is een zijwaartse grens die nauwelijks terugkaatst (geen pingpong) en de neus een paar graden van de rail af draait (geen plakken); bij kruisingen zit er een gat in. Auto-tegen-auto-botsingen zijn georiënteerde rechthoeken (2D-OBB) met impuls en draaiing; na een klap komen racers snel weer recht. Hoogte (heuvels, bruggen) komt uit de spline.
 
 ## 8. Mijlpalen
 
@@ -253,10 +251,25 @@ Tussen de etappes zit een uitslagscherm met "Volgende etappe". Een echt naadloze
 - [x] Automatisch terug op de weg als je vastzit; reset met 80 km/u
 - [x] Hints op het moment dat een knop nuttig wordt (rammen, nitro, bullet time, achterom kijken)
 
+### M6: Glow-up *(afgerond, oktober 2026)*
+
+- [x] Eén versie: Godot voor browser, iPhone, iPad en macOS; de Three.js-versie is opgeheven; uitrol via Dokploy
+- [x] Bredere weg (rijstroken van 4,2 m, vluchtstrook en redresseerstrook); op de N35 wijken verkeer en tegenliggers uit zodat je er tussendoor kunt
+- [x] Vangrail en botsingen: niet meer plakken en niet meer stuiteren tussen de rails
+- [x] Kruisingen uit OSM met verkeerslichten (door rood = politie), kruisend verkeer, fietsoversteek, spoorwegovergang met bellen, bomen en trein
+- [x] Op- en afritten afgezet met hekken, pionnen en pijlwagen; knooppunt Azelo en Buren met fly-overs; Salland-Twentetunnel
+- [x] Herkenningspunten: kerktorens, molens, tankstation, McDuck's, Avonturenpark Hellendoorn, De Waarbeek, Hellendoornse Berg, Wierdense Veld, XL Businesspark, Uranco, Thalus, Storq, Twence, Kristalbad, de kerk in Raalte, de Lambertusbasiliek en het stadhuis in Hengelo, en in Enschede het stadhuis, de Grote Kerk, Rijksmuseum Twenthe en Saksion; waternaam- en toeristische borden
+- [x] Landschap: eiken, berken, populieren, dennen, sparren en knotwilgen, Twentse boerderijen, schuren, koeien, balen, maïs, sloten, rijtjeshuizen en bedrijfshallen
+- [x] Auto's: meer detail, liveries met stickers, roest en primer, Carbage Run-uitrusting per coureur
+- [x] Schade: onderdelen en een voorwiel vliegen eraf, scherven, krassen, gebarsten ruiten, vuil; slijpvonken met rook en vuur, motorbrand, explosies
+- [x] Melodietoeter (H / d-pad omhoog / TOET): verkeer gaat opzij; rivalen toeteren ook
+- [x] Licht en weer per etappe (middag → regen → blauwe uur → nacht)
+- [x] Opstartscherm met het A35 Racer-logo
+
 ## 9. Open punten en aannames
 
 - **Dialect:** de Twentse teksten moet iemand uit de regio controleren en aanvullen.
-- **GitHub:** publieke repo `a35-racer`, met automatische deploy naar GitHub Pages.
+- **GitHub:** publieke repo `a35-racer`; de webversie draait via Dokploy op een eigen domein.
 - **Snelheden:** de km/u op de HUD worden overdreven weergegeven (topsnelheid rond 250+ km/u) voor het arcadegevoel.
 - **Checkpointtijden** en de **balans van schade en boost** stellen we af tijdens het testen.
 - **Muziek:** zelf gemaakt met een AI-muziekplatform. Bij publicatie moeten de gebruiksrechten van dat platform kloppen (zie [muziek.md](muziek.md)).

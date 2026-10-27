@@ -22,6 +22,8 @@ var events := EventBus.new()
 var env: Environment
 var sun: DirectionalLight3D
 var fill: DirectionalLight3D
+var atmo: Atmosphere
+var _sky_mat: ProceduralSkyMaterial
 var _sun_dir := Vector3.ZERO
 var _accumulator := 0.0
 var _time := 0.0
@@ -98,10 +100,12 @@ func _ready() -> void:
 			_campaign = {"total": 0.0} if campaign else {}
 			menu.close()
 			race.set_stage(i)
+			atmo.apply(i)
 			race.start(),
 		"next_stage": func() -> void:
 			menu.close()
 			race.set_stage(race.stage_index + 1)
+			atmo.apply(race.stage_index)
 			race.start(),
 		"restart_race": func() -> void:
 			menu.close()
@@ -112,6 +116,7 @@ func _ready() -> void:
 			race.paused = false,
 		"to_menu": func() -> void:
 			race.paused = false
+			atmo.apply(0)
 			race.to_menu()
 			announcer.stop()
 			music.play_title()
@@ -169,6 +174,7 @@ func _setup_world() -> void:
 	env = Environment.new()
 	# Golden hour: deep blue overhead, warm orange haze at the horizon, the sun just above it.
 	var sky_mat := ProceduralSkyMaterial.new()
+	_sky_mat = sky_mat
 	sky_mat.sky_top_color = Color("2c5f78")
 	sky_mat.sky_horizon_color = Color("e2a674")
 	sky_mat.sky_curve = 0.1
@@ -226,6 +232,8 @@ func _setup_world() -> void:
 
 	var builder := TrackBuilder.new(track)
 	add_child(builder.build())
+	atmo = Atmosphere.new(self, env, sun, fill, _sky_mat, builder.road_mats)
+	atmo.apply(0)
 	landmarks = Landmarks.new(track, builder)
 	add_child(landmarks.root)
 
@@ -324,6 +332,7 @@ func _process(delta: float) -> void:
 		cam.camera.h_offset = 0.0
 	landmarks.update(0.0 if race.paused else real_dt)
 
+	atmo.follow(cam.camera, race.player)
 	# Fill light shines from behind the camera onto the player.
 	var p := race.player
 	var to_car := Vector3(p.x, p.y, p.z) - cam.camera.global_position
@@ -404,6 +413,7 @@ func _parse_auto_args() -> void:
 		menu.close()
 		race.autopilot = true
 		race.set_stage(_auto.get("stage", 4))
+		atmo.apply(race.stage_index)
 		if _auto.has("at"):
 			# Screenshots: put the grid somewhere along the route.
 			track.features.startS = _auto.at

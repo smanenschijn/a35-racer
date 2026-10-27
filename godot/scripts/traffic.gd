@@ -129,7 +129,11 @@ class TrafficDriver:
 			if racer_behind and not right_busy:
 				yield_to = Config.OWN_VERGE - right
 		# Honked at by the player close behind: move over (verge on the N35, right lane on the motorway).
-		var honked := Time.get_ticks_msec() < TrafficManager.honk_until and vs > TrafficManager.honk_s and vs - TrafficManager.honk_s < 90
+		var honked := false
+		var now := Time.get_ticks_msec()
+		for h in TrafficManager.honks:
+			if h[1] > now and vs > h[0] and vs - h[0] < 90:
+				honked = true
 		if honked:
 			if track.is_single(vs):
 				yield_to = Config.OWN_VERGE - right
@@ -231,9 +235,14 @@ class OncomingDriver:
 		stuck = stuck + dt if spd < 2 or facing_wrong else 0.0
 
 
-## Where and until when (ticks in ms) the player is honking: traffic just ahead moves over.
-static var honk_s := 0.0
-static var honk_until := 0
+## Who is honking where: [s, until (ticks in ms)] for the player and the rivals. Traffic just ahead moves over.
+static var honks: Array = []
+
+
+static func honk(s: float, seconds := 2.5) -> void:
+	var now := Time.get_ticks_msec()
+	honks = honks.filter(func(h): return h[1] > now)
+	honks.append([s, now + int(seconds * 1000)])
 var vehicles: Array = []
 ## Physics oncoming cars for single-carriageway stretches.
 var against: Array = []
