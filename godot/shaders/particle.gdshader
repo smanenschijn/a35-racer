@@ -1,42 +1,40 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, fog_disabled;
-// Soft round billboard sprites for the particle pools. Size in INSTANCE_CUSTOM.x, colour * intensity in COLOR.
-uniform float softness = 0.0;
-uniform float turbulence = 0.0; // 0 = round sprites, 1 = ragged flame/smoke edges
+// Smoke, steam, dust and road spray: painted puffs (assets/textures/spray.png, four different ones) that catch the light
+// of the stage. Size in INSTANCE_CUSTOM.x, colour (as on screen, sRGB) in COLOR times INSTANCE_CUSTOM.z.
+#include "res://shaders/look.gdshaderinc"
+uniform sampler2D puff : filter_linear_mipmap, repeat_disable;
 
 varying float v_alpha;
-varying float v_intensity;
+varying vec3 v_light;
 varying float v_seed;
+varying vec3 v_sun;
 
 void vertex() {
-	// Billboard: keep the instance position, face the camera, scale by the particle size.
 	float size = INSTANCE_CUSTOM.x;
+	vec3 at = MODEL_MATRIX[3].xyz;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
-	VERTEX *= size;
+	VERTEX *= size * 1.7;     // the puff fills about 60 % of its cell
 	v_alpha = INSTANCE_CUSTOM.y;
-	v_intensity = INSTANCE_CUSTOM.z;
 	v_seed = INSTANCE_CUSTOM.w;
-}
-
-float p_hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float p_noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(p_hash(i), p_hash(i + vec2(1, 0)), f.x), mix(p_hash(i + vec2(0, 1)), p_hash(i + vec2(1, 1)), f.x), f.y);
+	v_sun = (VIEW_MATRIX * vec4(sun_ray.xyz, 0.0)).xyz;
+	// Against the sun, smoke and spray light up.
+	float through = pow(max(dot(normalize(at - CAMERA_POSITION_WORLD), sun_ray.xyz), 0.0), 6.0);
+	v_light = mix(env_zenith.rgb, env_horizon.rgb, 0.5) * 0.75 + 0.05 + sun_tint.rgb * sun_ray.w * through * 1.2;
+	v_light += LAMP * lamplight(at) * 1.5 + HEAD * headlight(at) * 1.5;
+	v_light *= pow(COLOR.rgb * INSTANCE_CUSTOM.z, vec3(2.2)) * 1.5;
 }
 
 void fragment() {
-	// Ragged, turbulent edge instead of a perfect disc (each particle its own pattern).
-	vec2 q = UV - 0.5;
-	float n = p_noise(q * 5.0 + v_seed * 17.0) * 0.6 + p_noise(q * 11.0 - v_seed * 9.0) * 0.4;
-	float d = length(q) * 2.0 * (0.8 + turbulence * (n - 0.5) * 1.2);
-	float a = smoothstep(1.0, softness, d) * v_alpha;
-	a *= mix(1.0, 0.55 + n * 0.9, turbulence);
-	if (a < 0.003) discard;
-	ALBEDO = COLOR.rgb * v_intensity;
-	ALPHA = a;
+	float turn = v_seed * 6.283 + TIME * (v_seed - 0.5) * 0.9;
+	vec2 q = (UV - 0.5) * 0.98;
+	vec2 r = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * q;
+	vec2 cell = vec2(floor(fract(v_seed * 7.3) * 2.0), floor(fract(v_seed * 13.7) * 2.0));
+	vec4 t = texture(puff, (clamp(r + 0.5, 0.01, 0.99) + cell) * 0.5);
+	float a = t.a * v_alpha;
+	if (a < 0.004) discard;
+	float lit = 0.75 + dot(vec2(q.x, -q.y), v_sun.xy) * 0.9 * sun_ray.w;     // the sun side is brighter
+	vec3 col = v_light * (0.55 + 0.75 * t.r) * lit;
+	ALBEDO = to_space(col);
+	ALPHA = clamp(a, 0.0, 1.0);
 }

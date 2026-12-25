@@ -99,3 +99,12 @@ func headlights(at: Vector3, dir: Vector3, on: bool, speed: float) -> void:
 	var k: float = clampf(current.night * 1.1, 0.0, 1.0) if on else 0.0
 	RenderingServer.global_shader_parameter_set("head_pos", Vector4(at.x, at.y, at.z, k))
 	RenderingServer.global_shader_parameter_set("head_dir", Vector4(dir.x, dir.y, dir.z, clampf(speed / 60.0, 0.0, 1.0)))
+
+
+## The street lamp nearest to the player, so that cars light up as they pass under the row.
+func lamps(track: Track, s: float) -> void:
+	var k := roundf((s - 20.0) / 55.0) * 55.0 + 20.0
+	var on := not track.is_single(s) and not track.in_tunnel(s, 5)
+	var fr := track.frame(clampf(k, 0.0, track.length))
+	RenderingServer.global_shader_parameter_set("lamp_ref", Vector4(fr.x + fr.rx * Config.MEDIAN_C, fr.y, fr.z + fr.rz * Config.MEDIAN_C, current.night if on else 0.0))
+	RenderingServer.global_shader_parameter_set("lamp_dir", Vector4(fr.fx, 0, fr.fz, 0))

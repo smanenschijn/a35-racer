@@ -53,6 +53,7 @@ class Car:
         gl.update(d.get('glass', {}))
         self.gl = gl
         self._rings = {}
+        self._halves = {}
 
     # ---- geometry -------------------------------------------------------
     def y_of(self, t):
@@ -70,21 +71,51 @@ class Car:
                 z = max(z, self.wr + math.sqrt(self.arch_r ** 2 - dy ** 2))
         return z
 
+    def bulge(self, t):
+        """How far the wings swell out over the wheels."""
+        y = self.y_of(t)
+        return self.d.get('bulge', 0.02) * sum(math.exp(-((y - yc) / (1.5 * self.arch_r)) ** 2)
+                                               for yc in (self.y_front_axle, self.y_rear_axle))
+
     def half_profile(self, t):
+        if t not in self._halves:
+            self._halves[t] = self._half_profile(t)
+        return self._halves[t]
+
+    def _half_profile(self, t):
         w, zt, zb = self.WIDTH(t), self.TOP(t), self.bottom(t)
         g = max(0.02, zt - 0.012 - zb)
         zs = min(max(self.SHOULDER(t), zb + 0.6 * g), zb + 0.88 * g)
         zsill = min(zb + 0.07, zb + 0.3 * g)
         zmid = (zsill + zs) / 2
         inset = self.d.get('top_inset', 0.115)
-        corners = [(0, zb), (w - 0.09, zb), (w - 0.012, zsill), (w, zmid), (w - 0.014, zs), (w - inset, zt - 0.012),
-                   (0, zt)]
-        return ck.densify(corners, HALF_STEPS)
+        b = self.bulge(t)
+        crown = self.d.get('crown', 0.03)   # bonnet, roof line and boot curve down towards the sides
+        corners = [(0, zb), (w - 0.09, zb), (w - 0.012 + b * 0.5, zsill), (w + b, zmid), (w - 0.014 + b * 0.8, zs),
+                   (w - inset, zt - crown), (0, zt)]
+        pts = ck.densify(corners, HALF_STEPS)
+        xe = max(0.05, w - inset)
+        pts = [(x, zt - crown * (x / xe) ** 2) if i >= A5 else (x, z) for i, (x, z) in enumerate(pts)]
+        # Pressed steel has no knife edges: relax the corners into soft radii (the number of points stays the same, so
+        # the panel boundaries, which go by index, stay put).
+        for _ in range(self.d.get('soft', 2)):
+            pts = pts[:A1] + [tuple(0.5 * p[k] + 0.25 * (q[k] + r[k]) for k in (0, 1))
+                              for q, p, r in zip(pts[A1 - 1:-2], pts[A1:-1], pts[A1 + 1:])] + pts[-1:]
+        return pts
+
+    END_R = 0.04
 
     def ring(self, t):
         if t not in self._rings:
             half = self.half_profile(t)
             y = self.y_of(t)
+            # Nose and tail end in a rounded edge instead of a saw cut.
+            e = min(y + self.L / 2, self.L / 2 - y)
+            if e < self.END_R:
+                inset = self.END_R * (1 - math.sqrt(max(0.0, 1 - (1 - e / self.END_R) ** 2)))
+                zs = [z for _, z in half]
+                zc, hh, w = (min(zs) + max(zs)) / 2, (max(zs) - min(zs)) / 2, max(x for x, _ in half)
+                half = [(x * (1 - inset / w), zc + (z - zc) * (1 - inset / hh)) for x, z in half]
             self._rings[t] = [(x, y, z) for x, z in half] + [(-x, y, z) for x, z in reversed(half[1:-1])]
         return self._rings[t]
 
@@ -112,11 +143,11 @@ class Car:
         return f'quarter_{side}'
 
     def gh_half(self, t):
-        zg = self.TOP(t) - 0.006
         wb = self.WIDTH(t) - self.d.get('gh_inset', 0.13)
+        zg = self.surface_z(t, wb) - 0.008
         wr = min(self.ROOF_W(t), wb)
         hrel = self.ROOF_H(t) if self.g0 < t < self.g1 else 0.0
-        zr = zg + hrel
+        zr = self.TOP(t) - 0.006 + hrel if hrel > 0.02 else zg + hrel
         edge = min(0.035, hrel * 0.3)
         k = min(1, hrel / 0.1)
         return ck.densify([(wb, zg), (wr, zr - edge), (wr - 0.07 * k, zr), (0, zr + 0.012 * k)], GH_STEPS)
@@ -151,10 +182,13 @@ class Car:
         return 'glass' if tm < gl['rear_end'] else 'roof'
 
     def ring_positions(self):
-        n = 40 if self.lod else 120
+        n = 48 if self.lod else 120
         ts = {i / n for i in range(n + 1)}
         splits = [self.sp[k] for k in ('nose', 'cowl', 'door_r', 'deck', 'tail')]
         ts |= set(splits)
+        for k in range(1, 4 if self.lod else 7):
+            e = self.END_R * (1 - math.cos(math.pi / 2 * k / (3 if self.lod else 6)))
+            ts |= {e / self.L, 1 - e / self.L}
         for t0 in splits:
             ts |= {t0 - 0.0035, t0 + 0.0035}
         for yc in (self.y_front_axle, self.y_rear_axle):
@@ -350,7 +384,7 @@ def build(d):
 
     # ---- Arch flares ----
     for axle, yc in (('F', car.y_front_axle), ('R', car.y_rear_axle)):
-        w = WIDTH(car.t_of(yc))
+        w = WIDTH(car.t_of(yc)) + 0.8 * car.bulge(car.t_of(yc))
         for sx, s in ((1, 'L'), (-1, 'R')):
             add(ck.arc_band(f'flare_{axle}{s}', (yc, car.wr), car.arch_r - 0.004, d.get('flare', 0.032), 0.0,
                             math.pi, sx * (w - 0.03), sx * (w + 0.014),
@@ -511,12 +545,12 @@ def front(car, d, m, col, add):
                        bevel_width=0.02, props={'zone': 'front', 'detach': 1}))
         plate_z, plate_y = bz, yn - 0.115
     else:
-        add(ck.box('intake', (min(0.66, hw * 1.1), 0.04, 0.15), (0, yn + 0.01, fz(0.42)), m['Trim'], col=col,
+        add(ck.box('intake', (min(0.66, hw * 1.1), 0.04, 0.12), (0, yn + 0.01, fz(0.46)), m['Trim'], col=col,
                    bevel_width=0.012, props=props))
-        for k, f in enumerate((0.36, 0.48)):
+        for k, f in enumerate((0.41, 0.51)):
             add(ck.box(f'intake_slat{k}', (min(0.62, hw * 1.05), 0.02, 0.012), (0, yn - 0.012, fz(f)), m['Chrome'],
                        col=col, props=props))
-        plate_z, plate_y = fz(0.14), yn - 0.006
+        plate_z, plate_y = min(fz(0.14), fz(0.46) - 0.14), yn - 0.012
     add(ck.box('plate_frame_front', (0.56, 0.015, 0.14), (0, plate_y + 0.01, plate_z), m['Trim'], col=col,
                props={'zone': 'front', 'detach': 1}))
     add(ck.plane('plate_front', (0.52, 0.115), (0, plate_y, plate_z), m['Plate'], col=col,
@@ -1045,6 +1079,33 @@ def text_mesh(name, text, size, location, side, mat, col):
     return obj
 
 
+def driver(car, d, m, col, add, ys, zoff, dz, y_wheel):
+    """Somebody has to drive: a helmet for the racers, a bare head for the traffic."""
+    x, seg = 0.37, (10, 7) if car.lod else (20, 14)
+    skin = ck.material('Skin', (0.62, 0.36, 0.24), roughness=0.7)
+    suit = ck.material('Suit', d.get('suit', (0.05, 0.07, 0.13)), roughness=0.85)
+    top = min(1.02 + zoff, car.roof_z(car.t_of(ys + 0.17), x) - 0.15)
+    add(ck.ellipsoid('driver_torso', (0.2, 0.13, 0.27), (x, ys + 0.16, top - 0.36), suit, col=col, segments=seg[0], rings=seg[1]))
+    if car.lod:
+        add(ck.ellipsoid('driver_head', (0.085, 0.1, 0.12), (x, ys + 0.15, top), skin, col=col, segments=seg[0], rings=seg[1]))
+        hair = ck.material('Hair', d.get('hair', (0.05, 0.03, 0.02)), roughness=0.9)
+        add(ck.ellipsoid('driver_hair', (0.093, 0.1, 0.1), (x, ys + 0.172, top + 0.035), hair, col=col, segments=seg[0], rings=seg[1]))
+    else:
+        helmet = ck.material('Helmet', d.get('helmet', (0.85, 0.85, 0.85)), roughness=0.2)
+        add(ck.ellipsoid('driver_head', (0.125, 0.145, 0.135), (x, ys + 0.15, top), helmet, col=col, segments=seg[0], rings=seg[1]))
+        add(ck.ellipsoid('driver_visor', (0.112, 0.06, 0.055), (x, ys + 0.055, top + 0.005), m['Trim'], col=col, segments=16, rings=10))
+        add(ck.box('driver_band', (0.045, 0.24, 0.02), (x, ys + 0.17, top + 0.127), m['Stripe'], col=col, bevel_width=0.006))
+    for sx in (1, -1):   # both hands on the wheel
+        a = Vector((x + sx * 0.2, ys + 0.13, top - 0.2))
+        b = Vector((x + sx * 0.23, (ys + y_wheel) / 2 + 0.05, top - 0.42))
+        c = Vector((x + sx * 0.14, y_wheel + 0.03, dz + 0.12))
+        for k, (p, q, r) in enumerate(((a, b, 0.055), (b, c, 0.045))):
+            limb = ck.cylinder(f'driver_arm{sx}{k}', r, (q - p).length + 0.04, (p + q) / 2, suit, col=col, axis='Z',
+                               segments=6 if car.lod else 10)
+            limb.rotation_euler = (q - p).to_track_quat('Z', 'Y').to_euler()
+            add(limb)
+
+
 def interior(car, d, m, col, add):
     y_of = car.y_of
     sp = car.sp
@@ -1072,6 +1133,7 @@ def interior(car, d, m, col, add):
                    bevel_width=0.03, rotation=(math.radians(14), 0, 0)))
         add(ck.box(f'headrest_{s}', (0.26, 0.1, 0.16), (x, y_of(seat_t) + 0.35, 1.05 + zoff), m['Seat'], col=col,
                    bevel_width=0.03, rotation=(math.radians(14), 0, 0)))
+    driver(car, d, m, col, add, y_of(seat_t), zoff, dz, y_of(sw_t))
     if d.get('rear_seat'):
         rt = seat_t + 0.9 / car.L
         add(ck.box('rear_bench', (1.3, 0.48, 0.12), (0, y_of(rt), 0.45 + zoff), m['Seat'], col=col, bevel_width=0.03))

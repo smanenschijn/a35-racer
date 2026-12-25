@@ -93,6 +93,8 @@ func _ready() -> void:
 		"rumble": func(s, w, ms): input.rumble(s, w, ms),
 		"key_label": func(a): return input.label(a),
 	})
+	race.screen_fx = ScreenFx.new(OS.has_feature("mobile") or OS.has_feature("web"))
+	add_child(race.screen_fx)
 	race.on_finished = _on_finished
 	race.on_stage = _on_stage
 	_on_stage(race.stage_index)
@@ -229,6 +231,8 @@ func _on_stage(i: int) -> void:
 	if mirror:
 		mirror.use(mood.current.wet > 0.0)
 		roadside.set_mood(mood.current)
+	if race:
+		race.wet = mood.current.wet
 
 
 func _toggle_sound() -> void:
@@ -319,7 +323,7 @@ func _process(delta: float) -> void:
 	if _auto.has("shot"):
 		_auto.phys_us = _auto.get("phys_us", 0) + t1 - t0
 		_auto.render_us = _auto.get("render_us", 0) + Time.get_ticks_usec() - t1
-	if in_menu:
+	if in_menu and not look_override.is_valid():
 		_showroom_camera()
 	else:
 		cam.camera.h_offset = 0.0
@@ -334,6 +338,7 @@ func _process(delta: float) -> void:
 		fill.global_transform = Transform3D(Basis.looking_at(to_car.normalized() + Vector3(0, -0.4, 0), Vector3.UP), Vector3.ZERO)
 	roadside.update(0.0 if race.paused else real_dt * race.time_scale, p.s, cam.camera.global_position)
 	mirror.update(track.height_at(track.project(cam.camera.global_position.x, cam.camera.global_position.z, roundi(p.s / track.spacing)).s))
+	mood.lamps(track, p.s)
 	mood.headlights(Vector3(p.x, p.y + 0.6, p.z), Vector3(sin(p.heading), 0, cos(p.heading)), not p.wrecked, p.speed)
 	_auto_step(real_dt)
 

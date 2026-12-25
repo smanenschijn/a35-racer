@@ -19,17 +19,24 @@ void vertex() {
 	v_emi = emi;
 	v_obj = rp;
 	v_objn = rn;
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 base = mix(COLOR.rgb, paint.rgb, v_pbr.z);
+	vec3 base = COLOR.rgb;
 	if (use_tex) {
-		base *= texture(tex, UV).rgb;
+		base *= to_linear(texture(tex, UV).rgb);
 	}
-	ALBEDO = base;
-	METALLIC = v_pbr.x;
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float ao = COLOR.a;
+	vec3 emission = v_emi.rgb * car_light_level(v_emi.w) + car_shine(normalize(CAMERA_POSITION_WORLD - v_world), n, base, v_pbr.x, v_pbr.y, v_pbr.z, ao);
+	emission += base * LAMP * lamplight(v_world) * 4.0 * ao;
+	ALBEDO = to_space(base * mix(0.3, 1.0, ao));
+	METALLIC = v_pbr.x * 0.55;
 	ROUGHNESS = v_pbr.y;
-	EMISSION = v_emi.rgb * car_light_level(v_emi.w);
+	EMISSION = to_glow(emission);
+	AO = ao;
+	AO_LIGHT_AFFECT = 0.2;
 	CLEARCOAT = v_pbr.z;
 	CLEARCOAT_ROUGHNESS = 0.12;
 }

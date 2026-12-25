@@ -11,6 +11,9 @@ global uniform float wetness;      // 0 dry .. 1 just after the shower
 global uniform vec4 head_pos;      // the player's headlights: xyz between the lamps, w: strength
 global uniform vec4 head_dir;      // xyz: where they point, w: the player's speed (0..1)
 
+global uniform vec4 lamp_ref;      // a street lamp near the player: xyz its foot, w: how bright the row is here
+global uniform vec4 lamp_dir;      // xyz: along the road
+
 // The Compatibility renderer (web) lights in sRGB, the Mobile renderer in linear colour. Shaders here work in linear
 // colour and convert on the way out.
 vec3 to_space(vec3 linear_col) {
@@ -67,7 +70,7 @@ vec3 env_at(vec3 r, vec3 p) {
 	float up = r.y;
 	vec3 sky = mix(env_horizon.rgb, env_zenith.rgb, pow(clamp(up, 0.0, 1.0), 0.5));
 	float toward = max(dot(r, sun_ray.xyz), 0.0);
-	sky += sun_tint.rgb * sun_ray.w * (pow(toward, 5.0) * 0.35 + pow(toward, 90.0) * 1.6 + pow(toward, 900.0) * 9.0);
+	sky += sun_tint.rgb * sun_ray.w * (pow(toward, 6.0) * 0.16 + pow(toward, 90.0) * 1.1 + pow(toward, 900.0) * 9.0);
 	vec2 q = p.xz * 0.013 + r.xz * 0.32;
 	float trees = 0.02 + 0.2 * texture(noise_tex, vec2(q.x + q.y * 0.7, 0.21)).g;
 	float cloud = texture(noise_tex, r.xz / (0.35 + max(up, 0.0)) * 0.16 + p.xz * 0.0006).g;
@@ -76,4 +79,16 @@ vec3 env_at(vec3 r, vec3 p) {
 	vec3 road = env_horizon.rgb * 0.10 + env_zenith.rgb * 0.05;
 	vec3 c = mix(dark, sky, smoothstep(trees - 0.02, trees + 0.05, up));
 	return mix(road, c, smoothstep(-0.10, 0.0, up));
+}
+
+// Light of the row of street lamps (every 55 m) on whatever drives under them.
+float lamplight(vec3 p) {
+	if (lamp_ref.w <= 0.0) {
+		return 0.0;
+	}
+	vec3 v = p - lamp_ref.xyz;
+	float ds = mod(dot(v, lamp_dir.xyz) + 27.5, 55.0) - 27.5;
+	float side = dot(v, vec3(-lamp_dir.z, 0.0, lamp_dir.x));
+	float r2 = (ds * ds + side * side * 0.35) / 116.0;
+	return lamp_ref.w / ((1.0 + r2) * (1.0 + r2));
 }

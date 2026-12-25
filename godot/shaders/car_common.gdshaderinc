@@ -29,10 +29,14 @@ uniform vec4 dent6 = vec4(0.0);
 uniform vec4 dent7 = vec4(0.0);
 #endif
 
+#include "res://shaders/look.gdshaderinc"
+
 varying vec4 v_pbr;
 varying vec4 v_emi;
 varying vec3 v_obj; // undented position in body space (+x = the car's left, +z = forward)
 varying vec3 v_objn;
+varying vec3 v_world;
+
 
 float car_hash(vec3 p) {
 	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
@@ -104,4 +108,18 @@ float car_scratch(vec3 p) {
 
 float car_light_level(float cls) {
 	return cls < 0.5 ? 1.0 : cls < 1.5 ? lights.x : cls < 2.5 ? lights.y : cls < 3.5 ? lights.z : lights.w;
+}
+
+// What the bodywork mirrors: the sky, the sun, the treeline sliding by (look.gdshaderinc). Paint has a clear coat that
+// always shines a little and mirrors fully at a glancing angle; chrome mirrors everything in its own colour.
+vec3 car_shine(vec3 view_w, vec3 n, vec3 base, float metal, float rough, float coat, float ao) {
+	vec3 r = reflect(-view_w, n);
+	float ndv = clamp(dot(n, view_w), 0.0, 1.0);
+	float f = pow(1.0 - ndv, 5.0);
+	vec3 env = env_at(r, v_world);
+	vec3 mirror_ = mix(vec3(0.04), base, metal) * (1.0 - rough) * (1.0 - rough);
+	mirror_ += (vec3(1.0) - mirror_) * f * (1.0 - rough) * 0.8;
+	vec3 clear = vec3(0.045 + 0.8 * f) * coat;
+	// Things right next to the body (the ground, the other panel) keep the sky away.
+	return env * (mirror_ + clear) * ao * ao;
 }

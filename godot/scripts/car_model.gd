@@ -7,7 +7,7 @@ extends RefCounted
 
 const MAX_LOOSE := 30
 const MODELS := ["rx7", "supremo", "golv", "civik", "corso", "calibro", "volvi", "spacewagen",
-	"tr_sedan", "tr_hatch", "tr_estate", "tr_van", "police"]
+	"tr_sedan", "tr_hatch", "tr_estate", "tr_van", "police", "truck", "caravan"]
 
 static var _scenes := {}
 static var _templates := {}
@@ -15,6 +15,8 @@ static var _mat_uber: ShaderMaterial
 static var _mat_glass: ShaderMaterial
 static var _mat_static: ShaderMaterial
 static var _mat_tex := {}
+## The haulier's name for the `Lettering` planes of the lorry being flattened.
+static var _lettering: Texture2D
 
 
 ## Everything that is the same for every car of one kind.
@@ -202,6 +204,9 @@ static func _template(spec: Dictionary) -> Template:
 		return _templates[key]
 	var car: Node3D
 	var wheel_r := 0.31
+	if model == "" and spec.get("kind", "") == "truck":
+		model = "truck"
+		_lettering = Tex.text(spec.get("trailerText", "Tukker Transport"), Color("dcdcd8"), Color("1d3f7a"), 1024, 192, 110, true)
 	if _scenes.has(model):
 		var scene: Node3D = _scenes[model].instantiate()
 		car = scene.get_child(0) if scene.get_child_count() == 1 else scene
@@ -217,7 +222,7 @@ static func _template(spec: Dictionary) -> Template:
 		car_offset = Config.total_length(spec) / 2.0 - spec.length / 2.0
 		car.add_child(_build_caravan(spec, car_offset))
 	# Traffic and the police don't show steering or brake calipers.
-	var lite := model == "" or model.begins_with("tr_") or model == "police"
+	var lite := model in ["", "police", "truck"] or model.begins_with("tr_")
 	var tpl := _flatten(car, Tex.plate(spec.plate), lite)
 	tpl.wheel_r = wheel_r
 	tpl.car_offset = car_offset
@@ -277,6 +282,9 @@ static func _classify(m: Material, plate_tex: Texture2D) -> Dictionary:
 		"Plate":
 			col = Color.WHITE
 			tex = plate_tex
+		"Lettering":
+			col = Color.WHITE
+			tex = _lettering
 	if name == "Glass" or (sm != null and sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and cls < 3):
 		target = "glass"
 	elif tex != null:
@@ -309,6 +317,7 @@ static func _gather(node: Node, to_space: Transform3D, streams: Dictionary, plat
 			var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 			var uvs = arr[Mesh.ARRAY_TEX_UV]
 			var ids = arr[Mesh.ARRAY_INDEX]
+			var ao = arr[Mesh.ARRAY_COLOR] # baked in Blender (carkit.bake_ao)
 			var base := st.v.size()
 			var c0: Array = c.c0.duplicate()
 			c0[3] = 1.0 if d else 0.0
@@ -319,6 +328,8 @@ static func _gather(node: Node, to_space: Transform3D, streams: Dictionary, plat
 				st.v.append(xf * verts[i])
 				st.n.append((nb * norms[i]).normalized())
 				st.uv.append(uvs[i] if uvs != null else Vector2.ZERO)
+				if ao != null and c.target != "glass":
+					col.a = ao[i].r
 				st.col.append(col)
 				st.c0.append_array(c0)
 				st.c1.append_array(c1)
@@ -589,6 +600,11 @@ static func _build_box_car(spec: Dictionary) -> Node3D:
 static func _build_caravan(spec: Dictionary, car_offset: float) -> Node3D:
 	var T: float = spec.trailerLength
 	var L := Config.total_length(spec)
+	if _scenes.has("caravan"):
+		var scene: Node3D = _scenes["caravan"].instantiate()
+		scene.name = "caravan"
+		scene.position.z = -L / 2 + T / 2 - car_offset
+		return scene
 	var g := Node3D.new()
 	g.name = "caravan"
 	g.position.z = -L / 2 + T / 2 - car_offset

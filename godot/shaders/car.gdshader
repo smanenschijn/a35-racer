@@ -26,14 +26,15 @@ void vertex() {
 	v_emi = emi;
 	v_obj = rp;
 	v_objn = rn;
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 vec4 livery_at(vec3 p, vec3 n) {
 	// Rows of 1/3: the car's left side (u rear → front), its right side (u front → rear), the top.
 	float u_side = (p.z - livery_box.x) / (livery_box.y - livery_box.x);
 	float v_side = (livery_box.w - p.y) / (livery_box.w - livery_box.z);
-	// Seen from the car's right (-x) the nose is on the viewer's left: that side uses the mirrored row.
-	bool mirrored = n.x < 0.0;
+	// Seen from the car's left (+x) the nose is on the viewer's left: that side uses the mirrored row.
+	bool mirrored = n.x > 0.0;
 	vec2 uv_s = vec2(mirrored ? 1.0 - u_side : u_side, (clamp(v_side, 0.0, 1.0) + (mirrored ? 1.0 : 0.0)) / 3.0);
 	vec4 side = texture(livery, uv_s);
 	float u_top = (p.z - livery_box.x) / (livery_box.y - livery_box.x);
@@ -46,13 +47,14 @@ vec4 livery_at(vec3 p, vec3 n) {
 }
 
 void fragment() {
-	vec3 base = mix(COLOR.rgb, paint.rgb, v_pbr.z);
+	vec3 base = mix(COLOR.rgb, to_linear(paint.rgb), v_pbr.z);      // all of this is in linear colour
 	if (use_tex) {
-		base *= texture(tex, UV).rgb;
+		base *= to_linear(texture(tex, UV).rgb);
 	}
 	float metal = v_pbr.x;
 	float rough = v_pbr.y;
 	float coat = v_pbr.z;
+	float ao = COLOR.a;
 	vec3 emission = v_emi.rgb * car_light_level(v_emi.w);
 	if (v_pbr.z > 0.5) {
 		// Metallic flake: tiny facets that catch the light at different angles.
@@ -61,7 +63,7 @@ void fragment() {
 		metal = max(metal, 0.35 * flake);
 		if (use_livery) {
 			vec4 l = livery_at(v_obj, normalize(v_objn));
-			base = mix(base, l.rgb, l.a);
+			base = mix(base, to_linear(l.rgb), l.a);
 			metal = mix(metal, 0.05, l.a);
 			rough = mix(rough, 0.32, l.a);
 		}
@@ -82,13 +84,27 @@ void fragment() {
 		rough = mix(rough, 0.95, g);
 		coat *= 1.0 - g;
 	}
-	ALBEDO = base;
-	METALLIC = metal;
+	base = min(base, vec3(0.62));      // white paint still needs room for light
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// Raindrops: small lenses that each catch a bit of sky.
+	if (wetness > 0.0 && coat > 0.2 && n.y > -0.3) {
+		vec2 q = (abs(n.y) > 0.7 ? v_obj.xz : v_obj.zy) * 34.0;
+		vec2 id = floor(q);
+		vec2 o = fract(q) - 0.5 - (vec2(hash21(id), hash21(id + 9.1)) - 0.5) * 0.6;
+		float drop = smoothstep(0.24, 0.12, length(o)) * step(0.45, hash21(id + 4.7)) * wetness;
+		float fade = 1.0 - smoothstep(6.0, 16.0, length(v_world - CAMERA_POSITION_WORLD));
+		n = normalize(n + vec3(o.x, 0.0, o.y) * drop * fade * 2.2);
+	}
+	float open = mix(0.25, 1.0, ao);
+	emission += car_shine(normalize(CAMERA_POSITION_WORLD - v_world), n, base, metal, rough, coat, ao);
+	emission += base * (1.0 - metal * 0.6) * LAMP * lamplight(v_world) * max(0.25, n.y) * 6.0 * ao;
+	emission += base * HEAD * headlight(v_world) * max(0.0, -dot(n, head_dir.xyz)) * 5.0 * ao;
+	ALBEDO = to_space(base * open);
+	METALLIC = metal * 0.55;       // the shine above does the mirroring; keep some colour in the shade
 	ROUGHNESS = rough;
-	EMISSION = emission;
-	CLEARCOAT = coat;
+	EMISSION = to_glow(emission);
+	AO = ao;
+	AO_LIGHT_AFFECT = 0.15;
+	CLEARCOAT = coat * 0.8;
 	CLEARCOAT_ROUGHNESS = 0.08;
-	// A touch of rim light so dark cars still read against the asphalt.
-	RIM = 0.25 * v_pbr.z;
-	RIM_TINT = 0.6;
 }

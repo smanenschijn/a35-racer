@@ -46,6 +46,7 @@ func _shoot(shot_name: String, a: PackedStringArray) -> void:
 	for v: Vehicle in race.racers:
 		v.frozen = false
 	main.look_override = Callable()
+	race.auto_override = Callable()
 	var start: float = main.track.features.startS
 	var frames := 8
 	match a[0]:
@@ -67,13 +68,21 @@ func _shoot(shot_name: String, a: PackedStringArray) -> void:
 				frames = 60
 			if extra == "nitro" or extra == "heat":
 				race.player.nitro = 1.0
-				frames = maxi(frames, 24)
+				frames = maxi(frames, 40)
 			if extra == "bullet":
 				frames = 16
-			for i in frames:
+			if extra == "brake" or extra == "drift":
+				frames = 40
+			race.auto_override = func(p: Vehicle) -> void:
 				if extra == "nitro" or extra == "heat":
-					race.player.nitro = 1.0
-					race._auto_driver.vehicle.input.nitro = true
+					p.nitro = 1.0
+					p.input.nitro = true
+				elif extra == "brake":
+					p.input.brake = 1.0
+				elif extra == "drift":
+					p.input.steer = 1.0
+					p.input.handbrake = true
+			for i in frames:
 				if extra == "bullet" and i == 4:
 					race._set_bullet(true)
 				await get_tree().process_frame
@@ -93,7 +102,7 @@ func _shoot(shot_name: String, a: PackedStringArray) -> void:
 				if r.spec.id == a[3]:
 					v = r
 			for q: Vehicle in race.vehicles:
-				if q != v and q.spec.get("model", "") == a[3]:
+				if q != v and a[3] in [q.spec.get("model", ""), q.spec.get("kind", "")]:
 					v = q
 			race.state = "menu"
 			race.showroom = v

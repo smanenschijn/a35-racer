@@ -73,6 +73,14 @@ def standard_materials(paint=(0.62, 0.02, 0.02)):
     }
 
 
+def srgb(hex_color):
+    """sRGB hex -> linear RGB."""
+    def lin(c):
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    return tuple(lin((hex_color >> s) & 255) for s in (16, 8, 0))
+
+
 # ---------------------------------------------------------------------------
 # Mesh helpers
 # ---------------------------------------------------------------------------
@@ -253,7 +261,7 @@ def loft_parts(ts, sections, section_fn, classify, close_front=True, close_rear=
                 index[key] = len(verts)
                 verts.append(grid[key[0]][key[1]] if key[0] >= 0 else key[2])
             f.append(index[key])
-        faces.append(tuple(f))
+        faces.append(tuple(reversed(f)))   # front side out
 
     for i in range(len(ts) - 1):
         tm = (ts[i] + ts[i + 1]) / 2
@@ -361,13 +369,89 @@ def mirror_x(obj, name):
     return dup
 
 
-def export_glb(path, objs=None):
+def bake_ao(objs, rays=28, reach=0.75, darkest=0.0):
+    """How much open air each vertex sees, as vertex colours (COLOR_0): dark in seams, wheel arches and under the car.
+    Wheels only shade themselves, because they turn. The game multiplies its light with it (car.gdshader)."""
+    import random
+    from mathutils.bvhtree import BVHTree
+    rng = random.Random(35)
+    apply_modifiers(objs)
+    bpy.context.view_layer.update()
+    dirs = []
+    for k in range(rays):     # evenly over the sphere
+        z = 1 - 2 * (k + 0.5) / rays
+        a = k * 2.399963
+        dirs.append(Vector((math.sqrt(1 - z * z) * math.cos(a), math.sqrt(1 - z * z) * math.sin(a), z)))
+    meshes = [o for o in objs if o.type == 'MESH']
+    for o in meshes:              # big plain faces need points in the middle too, or the dark corners win
+        if max(o.dimensions) < 2.0 or len(o.data.polygons) > 400 or o.data.uv_layers:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        for _ in range(5):
+            long = [e for e in bm.edges if e.calc_length() > 0.9]
+            if not long:
+                break
+            bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
+        bm.to_mesh(o.data)
+        bm.free()
+
+    def spins(o):
+        return o.get('spin', 0) > 0
+
+    def tree(group, ground):
+        verts, polys = [], []
+        for o in group:
+            base = len(verts)
+            verts += [o.matrix_world @ v.co for v in o.data.vertices]
+            polys += [tuple(base + i for i in p.vertices) for p in o.data.polygons]
+        if ground:
+            base = len(verts)
+            verts += [Vector((x, y, 0)) for x, y in ((-20, -20), (20, -20), (20, 20), (-20, 20))]
+            polys.append((base, base + 1, base + 2, base + 3))
+        return BVHTree.FromPolygons(verts, polys)
+
+    body = [o for o in meshes if not spins(o)]
+    solid = [o for o in body if not any(k in o.name for k in ('lettering', 'strap', 'buckle'))]   # these lie flat on a panel
+    jobs = [(body, tree(solid, True), reach)] + [([o], tree([o], False), 0.2) for o in meshes if spins(o)]
+    for group, bvh, far in jobs:
+        for o in group:
+            me = o.data
+            nm = o.matrix_world.to_3x3().inverted().transposed()
+            loops = {}
+            for lp in me.loops:     # flat faces have a normal per corner, so shade per corner
+                n = (nm @ Vector(me.corner_normals[lp.index].vector)).normalized()
+                loops.setdefault((lp.vertex_index, tuple(round(c, 1) for c in n)), [n, []])[1].append(lp.index)
+            out = [1.0] * len(me.loops)
+            for (vi, _), (n, ids) in loops.items():
+                p = o.matrix_world @ me.vertices[vi].co + n * 0.006
+                total = hit = 0.0
+                for d in dirs:
+                    c = d.dot(n)
+                    if c <= 0.05:
+                        continue
+                    total += c
+                    got = bvh.ray_cast(p, d, far)
+                    if got[0] is not None:
+                        hit += c * (1 - got[3] / far) ** 0.7
+                v = max(darkest, 1 - hit / max(total, 1e-6))
+                for i in ids:
+                    out[i] = v
+            for old in list(me.color_attributes):
+                me.color_attributes.remove(old)
+            layer = me.color_attributes.new(name='AO', type='BYTE_COLOR', domain='CORNER')
+            layer.data.foreach_set('color', [c for v in out for c in (v, v, v, 1.0)])
+            me.color_attributes.active_color = layer
+
+
+def export_glb(path, objs=None, ao=False):
     if objs:
         bpy.ops.object.select_all(action='DESELECT')
         for o in objs:
             o.select_set(True)
     kwargs = dict(filepath=path, export_format='GLB', export_extras=True, export_yup=True,
-                  use_selection=bool(objs), export_apply=True)
+                  use_selection=bool(objs), export_apply=True,
+                  export_vertex_color='ACTIVE' if ao else 'NONE')
     props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
     kwargs = {k: v for k, v in kwargs.items() if k in props}
     bpy.ops.export_scene.gltf(**kwargs)
@@ -504,6 +588,19 @@ def torus_x(name, major, minor, location, mat, col=None, segments=32, ring=8, pr
                for k in range(ring + 1)]
     bm = lathe(profile, segments)
     return bm_object(name, bm, [mat], col=col, smooth=True, props=props, location=location)
+
+
+def torus_y(name, major, minor, location, mat, col=None, segments=24, ring=6):
+    """Torus around the Y axis (bicycle wheels)."""
+    obj = torus_x(name, major, minor, location, mat, col=col, segments=segments, ring=ring)
+    obj.data.transform(Matrix.Rotation(math.pi / 2, 4, 'Z'))
+    return obj
+
+
+def soften(obj, angle_deg=30):
+    """Apply the bevel and shade it as one round edge."""
+    apply_modifiers([obj])
+    return mark_sharp(obj, angle_deg)
 
 
 def set_transparent(mat, alpha):

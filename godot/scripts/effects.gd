@@ -54,7 +54,10 @@ class Pool:
 		mm.visible_instance_count = 0
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/particle_add.gdshader" if additive else "res://shaders/particle.gdshader")
-		m.set_shader_parameter("softness", softness)
+		if additive:
+			m.set_shader_parameter("softness", softness)
+		else:
+			m.set_shader_parameter("puff", load("res://assets/textures/spray.png"))
 		node.multimesh = mm
 		node.material_override = m
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -146,21 +149,44 @@ class Pool:
 var sparks: Pool
 var fire: Pool
 var smoke: Pool
+var spray: Pool
+var skids: Skids
+var _jets: Array[MeshInstance3D] = []
+var _jets_used := 0
 ## Short bright flashes from explosions and big hits.
 var _flashes: Array = [] # [OmniLight3D, life]
 
 
 func _init(parent: Node3D) -> void:
 	smoke = Pool.new(900, false, 0.0, parent)
+	spray = Pool.new(500, false, 0.0, parent)
+	skids = Skids.new(parent)
 	fire = Pool.new(600, true, 0.0, parent)
 	sparks = Pool.new(1400, true, 0.1, parent)
 	sparks.streaks = true
 	fire.fire_ramp = true
 	(fire.node.material_override as ShaderMaterial).set_shader_parameter("turbulence", 1.0)
-	(smoke.node.material_override as ShaderMaterial).set_shader_parameter("turbulence", 0.8)
 	(sparks.node.material_override as ShaderMaterial).set_shader_parameter("stretch", 0.05)
 	smoke.node.sorting_offset = -1
 	sparks.node.sorting_offset = 1
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.07
+	cone.bottom_radius = 0.15
+	cone.height = 1.0
+	cone.radial_segments = 12
+	cone.rings = 6
+	cone.cap_top = false
+	cone.cap_bottom = false
+	var jet_mat := ShaderMaterial.new()
+	jet_mat.shader = load("res://shaders/jet.gdshader")
+	for i in 16:
+		var j := MeshInstance3D.new()
+		j.mesh = cone
+		j.material_override = jet_mat
+		j.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		j.visible = false
+		parent.add_child(j)
+		_jets.append(j)
 	for i in 3:
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.6, 0.25)
@@ -195,7 +221,7 @@ func smoke_puff(x: float, y: float, z: float, darkness: float, vx := 0.0, vz := 
 
 func tyre_smoke(x: float, y: float, z: float) -> void:
 	smoke.spawn(Vector3(x, y, z), Vector3((randf() - 0.5) * 0.6, 0.4 + randf() * 0.5, (randf() - 0.5) * 0.6),
-		1 + randf() * 0.6, 0.6, Color(0.85, 0.85, 0.88), 4.0, 0.28, 0.0, 1.0)
+		1.1 + randf() * 0.9, 0.8, Color(1.0, 1.0, 1.02), 4.0, 0.7, -0.2, 1.0)
 
 
 func flame(x: float, y: float, z: float) -> void:
@@ -204,8 +230,26 @@ func flame(x: float, y: float, z: float) -> void:
 		0.35 + randf() * 0.35, 0.45 + randf() * 0.35, Color(2.2, 0.7 + randf() * 0.5, 0.1), -0.6, 0.7)
 
 
-func nitro_flame(x: float, y: float, z: float, vx: float, vz: float) -> void:
-	fire.spawn(Vector3(x, y, z), Vector3(vx * 0.85, 0, vz * 0.85), 0.12, 0.35, Color(0.6, 1.4, 4.5), -0.5, 0.9)
+## Nitro: a jet from the pipe at `at`, blowing towards `dir`, plus a few loose licks. Call every frame.
+func nitro_flame(at: Vector3, dir: Vector3, vel: Vector3) -> void:
+	if _jets_used < _jets.size():
+		var j := _jets[_jets_used]
+		_jets_used += 1
+		var len := 1.7 + randf() * 0.6
+		var side := dir.cross(Vector3.UP).normalized()
+		# The mesh's +y end (wide) sits on the pipe.
+		j.transform = Transform3D(Basis(side, -dir * len, side.cross(-dir)), at + dir * len * 0.5)
+		j.visible = true
+	sparks.spawn(at + dir * 0.1, vel, 0.05, 0.6 + randf() * 0.3, Color(0.25, 0.9, 4.0), 0.0, 0.7)
+	if randf() < 0.3:
+		sparks.spawn(at + dir, vel * 0.8 + dir * 4.0 + Vector3(randf() - 0.5, randf(), randf() - 0.5) * 2.0, 0.25, 0.05, Color(1.2, 1.8, 4.0), 0.0, 0.9, 4.0)
+
+
+## Water thrown up by a tyre on a wet road: a plume that hangs behind the car.
+func wheel_spray(at: Vector3, vel: Vector3, strength: float) -> void:
+	spray.spawn(at + Vector3(randf() - 0.5, 0, randf() - 0.5) * 0.3,
+		vel * (0.72 + randf() * 0.22) + Vector3((randf() - 0.5) * 2.2, 0.9 + randf() * 1.6, (randf() - 0.5) * 2.2),
+		0.5 + randf() * 0.45, 0.6 + randf() * 0.4, Color(0.95, 0.98, 1.02), 3.5, strength, 1.6, 1.4)
 
 
 ## Metal grinding on metal (a rail, another car, a wheel hub on the asphalt): a fountain of sparks, grey
@@ -277,12 +321,18 @@ func clear() -> void:
 	sparks.clear()
 	fire.clear()
 	smoke.clear()
+	spray.clear()
+	skids.clear()
 
 
 func update(dt: float) -> void:
 	sparks.update(dt)
 	fire.update(dt)
 	smoke.update(dt)
+	spray.update(dt)
+	for i in range(_jets_used, _jets.size()):
+		_jets[i].visible = false
+	_jets_used = 0
 	for f in _flashes:
 		if f[1] <= 0.0:
 			continue

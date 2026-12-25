@@ -31,6 +31,9 @@ var on_finished: Callable
 ## Called when another stage is chosen (light and weather follow).
 var on_stage: Callable
 var paused := false
+## How wet the road is in this stage (0..1).
+var wet := 0.0
+var screen_fx: ScreenFx
 var _countdown_t := 0.0
 var _countdown_step := 0
 var race_time := 0.0
@@ -80,6 +83,8 @@ var autopilot := false
 var profile := false
 var prof := {}
 var _auto_driver: AIDriver
+## Testing: called on the player's car after the autopilot has steered.
+var auto_override: Callable
 
 var _parent: Node3D
 var _track: Track
@@ -354,6 +359,7 @@ func _wire_events() -> void:
 		if involves_player:
 			stats.biggestHit = maxf(stats.biggestHit, e.strength)
 			_cam.add_shake(minf(0.9, e.strength / 20.0))
+			screen_fx.knock(e.strength / 25.0)
 			_rumble.call(e.strength / 15.0, e.strength / 10.0, 180)
 			if e.kind == "car" and e.strength > 9:
 				_hud.message(HIT_WORDS[randi() % HIT_WORDS.size()], "#ffd400", false, 0.9)
@@ -404,6 +410,8 @@ func _wire_events() -> void:
 			_slow_mo(0.3, 1.2)
 			_respawn_t = 2.6
 			_cam.add_shake(1)
+			screen_fx.knock(1.0)
+			screen_fx.ring()
 			_rumble.call(1, 1, 600)
 			# Wrecked by the police: they've made their point and back off, instead of finishing you off again.
 			if attacker != null and attacker.role == "police" and state == "racing":
@@ -663,6 +671,8 @@ func step(dt: float) -> void:
 
 	if autopilot and not player.finished:
 		_auto_driver.update(dt, t, all, _ais[0].vehicle)
+		if auto_override.is_valid():
+			auto_override.call(player)
 		if _auto_driver.needs_reset:
 			_auto_driver.needs_reset = false
 			_respawn(player, false)
@@ -962,6 +972,7 @@ func render(dt: float, time: float) -> void:
 	var sim_dt := 0.0 if paused else dt * time_scale
 	var p := player
 	var eye := _cam.camera.global_position
+	screen_fx.update(0.0 if paused else dt, p.nitro_active and state == "racing", _bullet_on)
 	for v: Vehicle in vehicles:
 		var model: CarModel = _models[v]
 		# Beyond 700 m a car is a few pixels in the haze: skip it. Past 200 m, skip wheels.
@@ -999,12 +1010,25 @@ func render(dt: float, time: float) -> void:
 				_player_scrape = maxf(_player_scrape, minf(1.0, v.speed / 40.0))
 		if v.nitro_active:
 			for side in [-0.35, 0.35]:
-				var w := _local_to_world(v, side, -v.half_l - 0.15, 0.4)
-				_fx.nitro_flame(w.x, w.y, w.z, v.vx, v.vz)
-		if v.drifting or (v.braking and v.speed > 25 and randf() < 0.3):
+				var w := _local_to_world(v, side, -v.half_l - 0.02, 0.27)
+				_fx.nitro_flame(w, Vector3(-sin(v.heading), 0.03, -cos(v.heading)), Vector3(v.vx, 0, v.vz))
+		var near := absf(v.s - p.s) < 130
+		var smoky := v.drifting or (v.braking and v.speed > 25 and randf() < 0.3)
+		if smoky and wet < 0.5:
 			for side in [-0.75, 0.75]:
 				var w := _local_to_world(v, side, -v.half_l + 0.7, 0.2)
 				_fx.tyre_smoke(w.x, w.y, w.z)
+		# Black marks where the tyres slide: all four when braking hard, the rear ones in a drift.
+		var hard := v.drifting or (v.is_racer and v.braking and v.speed > 22)
+		if hard and near and wet < 0.5 and not v.wrecked:
+			for k in 4 if v.braking else 2:
+				var w := _local_to_world(v, (v.half_w - 0.16) * (1 if k % 2 else -1), (v.half_l - 0.8) * (-1 if k < 2 else 1), 0.0)
+				_fx.skids.mark("%d/%d" % [v.get_instance_id(), k], w, 0.9 if v.drifting else 0.6, _sim_time)
+		if wet > 0.2 and near and v.speed > 14:
+			var amount := minf(1.0, (v.speed - 14.0) / 30.0) * wet
+			if randf() < sim_dt * 60.0 * amount:
+				var w := _local_to_world(v, (v.half_w - 0.2) * (1 if randf() < 0.5 else -1), -v.half_l + 0.3, 0.25)
+				_fx.wheel_spray(w, Vector3(v.vx, 0, v.vz), (0.55 if v == player else 0.9) * amount)
 	traffic.render_oncoming(sim_dt, p.s)
 	# Steam from the big chimneys.
 	if _track.scenery != null and sim_dt > 0:
