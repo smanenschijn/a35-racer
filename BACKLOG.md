@@ -9,7 +9,7 @@
 
 ## Bekende fouten
 - In een smal venster met toetsenbord (minder dan ongeveer 1100 px) ligt de toetsenhulp de eerste seconden over de HUD
-- Web: de browser meldt elk beeld een "feedback loop" en slaat één tekenopdracht over zodra de spiegel aanstaat; niet zichtbaar, oorzaak onbekend
+- Web: de browser meldt vrijwel elk beeld een WebGL-fout ("feedback loop"), ook al in de versie van vóór de nieuwe gebouwen; oorzaak onbekend
 
 ## Besluiten
 - 2026-12-25: licht per etappe in plaats van overal zonsondergang, zodat je de avond ziet vallen tijdens de race
