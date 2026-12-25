@@ -163,10 +163,10 @@ class PoliceGlow:
 
 func _ready() -> void:
 	layer = 2
-	font_ui = load("res://assets/fonts/RussoOne-Regular.ttf")
+	font_ui = load("res://assets/fonts/RussoOne-A35.ttf")
 	font_italic = italic(font_ui)
-	font_big = load("res://assets/fonts/Bangers-Regular.ttf")
-	font_text = load("res://assets/fonts/LiberationSans-Bold.ttf")
+	font_big = load("res://assets/fonts/Bangers-A35.ttf")
+	font_text = load("res://assets/fonts/LiberationSans-Bold-A35.ttf")
 	touch = Config.is_touch()
 	var pts := DisplayServer.window_get_size().y / maxf(1.0, DisplayServer.screen_get_scale())
 	compact = touch and pts < 600

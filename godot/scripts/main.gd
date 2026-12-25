@@ -22,6 +22,8 @@ var events := EventBus.new()
 var env: Environment
 var sun: DirectionalLight3D
 var fill: DirectionalLight3D
+var atmo: Atmosphere
+var _sky_mat: ProceduralSkyMaterial
 var _sun_dir := Vector3.ZERO
 var _accumulator := 0.0
 var _time := 0.0
@@ -50,12 +52,6 @@ func _ready() -> void:
 	if OS.has_feature("mobile"):
 		_scale_max = 1.0
 		get_viewport().scaling_3d_scale = 0.8
-	# Arrows and controller symbols (→ ↺ ◀ ✕ △): in the browser there are no system fonts to fall back on.
-	var symbols: Font = load("res://assets/fonts/DejaVuSans-Bold.ttf")
-	for f in ["Bangers-Regular.ttf", "LiberationSans-Bold.ttf", "RussoOne-Regular.ttf"]:
-		var font: FontFile = load("res://assets/fonts/" + f)
-		font.allow_system_fallback = false # the same glyphs everywhere, so a missing one shows up here too
-		font.fallbacks = [symbols]
 	_show_loading()
 	# Two frames so the loading screen is on before the heavy lifting.
 	await get_tree().process_frame
@@ -98,10 +94,12 @@ func _ready() -> void:
 			_campaign = {"total": 0.0} if campaign else {}
 			menu.close()
 			race.set_stage(i)
+			atmo.apply(i)
 			race.start(),
 		"next_stage": func() -> void:
 			menu.close()
 			race.set_stage(race.stage_index + 1)
+			atmo.apply(race.stage_index)
 			race.start(),
 		"restart_race": func() -> void:
 			menu.close()
@@ -112,6 +110,7 @@ func _ready() -> void:
 			race.paused = false,
 		"to_menu": func() -> void:
 			race.paused = false
+			atmo.apply(0)
 			race.to_menu()
 			announcer.stop()
 			music.play_title()
@@ -145,14 +144,14 @@ func _show_loading() -> void:
 	title.bbcode_enabled = true
 	title.fit_content = true
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title.add_theme_font_override("normal_font", load("res://assets/fonts/Bangers-Regular.ttf"))
+	title.add_theme_font_override("normal_font", load("res://assets/fonts/Bangers-A35.ttf"))
 	title.add_theme_font_size_override("normal_font_size", 64)
 	title.text = "[color=#ff8a00]A35[/color] [color=#e8e8f0]RACER[/color]"
 	box.add_child(title)
 	var sub := Label.new()
 	sub.text = "auto's worden getankt…"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_override("font", load("res://assets/fonts/RussoOne-Regular.ttf"))
+	sub.add_theme_font_override("font", load("res://assets/fonts/RussoOne-A35.ttf"))
 	sub.add_theme_font_size_override("font_size", 16)
 	sub.add_theme_color_override("font_color", Color("ffd400"))
 	box.add_child(sub)
@@ -169,6 +168,7 @@ func _setup_world() -> void:
 	env = Environment.new()
 	# Golden hour: deep blue overhead, warm orange haze at the horizon, the sun just above it.
 	var sky_mat := ProceduralSkyMaterial.new()
+	_sky_mat = sky_mat
 	sky_mat.sky_top_color = Color("2c5f78")
 	sky_mat.sky_horizon_color = Color("e2a674")
 	sky_mat.sky_curve = 0.1
@@ -212,7 +212,7 @@ func _setup_world() -> void:
 	sun.light_energy = 1.7
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 140.0
+	sun.directional_shadow_max_distance = 90.0 if OS.has_feature("web") else 140.0
 	sun.shadow_bias = 0.1
 	sun.shadow_normal_bias = 2.0
 	sun.transform = Transform3D(Basis.looking_at(-_sun_dir, Vector3.UP), Vector3.ZERO)
@@ -226,6 +226,8 @@ func _setup_world() -> void:
 
 	var builder := TrackBuilder.new(track)
 	add_child(builder.build())
+	atmo = Atmosphere.new(self, env, sun, fill, _sky_mat, builder.road_mats)
+	atmo.apply(0)
 	landmarks = Landmarks.new(track, builder)
 	add_child(landmarks.root)
 
@@ -324,6 +326,7 @@ func _process(delta: float) -> void:
 		cam.camera.h_offset = 0.0
 	landmarks.update(0.0 if race.paused else real_dt)
 
+	atmo.follow(cam.camera, race.player)
 	# Fill light shines from behind the camera onto the player.
 	var p := race.player
 	var to_car := Vector3(p.x, p.y, p.z) - cam.camera.global_position
@@ -404,6 +407,7 @@ func _parse_auto_args() -> void:
 		menu.close()
 		race.autopilot = true
 		race.set_stage(_auto.get("stage", 4))
+		atmo.apply(race.stage_index)
 		if _auto.has("at"):
 			# Screenshots: put the grid somewhere along the route.
 			track.features.startS = _auto.at

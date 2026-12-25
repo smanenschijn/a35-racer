@@ -3,7 +3,7 @@ extends Node
 ## Sound effects: pre-rendered synth one-shots (scripts/gen_sfx.py) and live-filtered loops for the
 ## engine, rail scrape, tyre squeal and siren. Port of src/core/Audio.ts.
 
-const ONE_SHOTS := ["crash", "whoosh", "beep_lo", "beep_hi", "chime", "horn_car", "horn_truck", "flash"]
+const ONE_SHOTS := ["crash", "whoosh", "beep_lo", "beep_hi", "chime", "horn_car", "horn_truck", "flash", "bell", "train_horn", "clank"]
 
 var muted := false
 var _streams := {}
@@ -143,6 +143,19 @@ func melody(name: String, gain := 0.6) -> void:
 	for n in TUNES.get(name, TUNES.toettoet):
 		_tune.append([t, pow(2.0, n[0] / 12.0) * 1.3, gain])
 		t += n[1]
+
+
+## Level crossing bell, train horn, and a loose part clattering over the road (level 0..1 = distance).
+func bell(level: float) -> void:
+	_play("bell", 0.5 * level)
+
+
+func train_horn(level: float) -> void:
+	_play("train_horn", 0.7 * level)
+
+
+func clank(level: float) -> void:
+	_play("clank", 0.6 * level, 0.85 + randf() * 0.3)
 
 
 ## Speed camera: a bright ping.

@@ -639,22 +639,31 @@ NAMED = [
     ('kristalbad', 'Kristalbad', 52.2452993, 6.8244459), ('twence', 'Twentse Verbranding', 52.2337945, 6.7862405),
     ('xlpark', 'XL Businesspark', 52.3201896, 6.6532061), ('bolletje', 'Bolleke', 52.3661229, 6.6453619),
     ('stork', 'Storq', 52.2489832, 6.791015),
+    ('stadhuis', 'Stadhuis Enschede', 52.21947, 6.89669), ('grotekerk', 'Grote Kerk', 52.22066, 6.89588),
+    ('museum', 'Rijksmuseum Twenthe', 52.22805, 6.89721), ('saxion', 'Saksion', 52.21958, 6.88959),
+    ('basiliek', 'Sint-Lambertusbasiliek', 52.26552, 6.79391), ('stadhuis', 'Stadhuis Hengelo', 52.26597, 6.79175),
+    ('basiliek', 'Kerk Raalte', 52.38724, 6.2746),
     ('berg', 'Hellendoornse Berg', 52.3895752, 6.429859), ('heide', 'Wierdense Veld', 52.3752751, 6.5155081),
 ]
 for kind, name, lat, lon in NAMED:
     i, d = far_index(xy(lat, lon))
-    if abs(d) > 4000 or not (150 < i < real_len - 150):
+    if abs(d) > 4000:
         continue
+    # Town centres at the very start and end of the route: keep them in view of the start/finish line.
+    i = min(max(i, 300), real_len - 120)
     side = 1 if d > 0 else -1
-    near = {'kristalbad': 40, 'heide': 30, 'berg': 300}.get(kind, 90)
-    pois.append({'kind': kind, 's': round(gs(i)), 'd': round(side * (near + min(abs(d), 4000) * 0.05), 1), 'name': name,
+    near = {'kristalbad': 40, 'heide': 30, 'berg': 300, 'museum': 120, 'saxion': 160, 'stadhuis': 130,
+            'grotekerk': 150, 'basiliek': 140}.get(kind, 90)
+    # The Enschede centre all projects onto the last metres: spread it along the run to the finish.
+    shift = {'Saksion': -520, 'Stadhuis Enschede': -320, 'Grote Kerk': -180, 'Rijksmuseum Twenthe': -680}.get(name, 0)
+    pois.append({'kind': kind, 's': round(gs(i)) + shift, 'd': round(side * (near + min(abs(d), 4000) * 0.05), 1), 'name': name,
                  'real': round(abs(d)), 'named': True})
 
 # Keep it readable: one of each kind per 600 m (the closest wins), and not on top of a landmark.
 pois.sort(key=lambda p: p['real'])
 kept = []
 for p in pois:
-    if any(k['kind'] == p['kind'] and abs(k['s'] - p['s']) < 600 for k in kept):
+    if not p.get('named') and any(k['kind'] == p['kind'] and abs(k['s'] - p['s']) < 600 for k in kept):
         continue
     if not p.get('named') and any(abs(l['s'] - p['s']) < 220 and (l['d'] > 0) == (p['d'] > 0) for l in landmarks):
         continue

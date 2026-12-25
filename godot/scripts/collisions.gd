@@ -300,7 +300,7 @@ static func _land_ram(r: Vehicle, v: Vehicle, px: float, pz: float, time: float,
 	var v_along := v.vx * sx + v.vz * sz
 	v.vx += sx * (T.ramShoveSpeed - v_along)
 	v.vz += sz * (T.ramShoveSpeed - v_along)
-	v.ang_vel += (randf() - 0.5) * 1.2
+	v.ang_vel += (randf() - 0.5) * 0.6
 	v.stun = maxf(v.stun, T.stunTime)
 	v.last_hit_by = r
 	v.last_hit_time = time

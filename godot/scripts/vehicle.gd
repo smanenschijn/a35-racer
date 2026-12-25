@@ -43,6 +43,10 @@ static var _wreckTotal := 0.0
 static var _yawResponse := 0.0
 
 
+## Weather (Atmosphere): less grip for everybody on a wet road.
+static var weather_grip := 1.0
+
+
 ## Refresh the cached tuning values (call after changing Config.T).
 static func tune() -> void:
 	_aiDamageFactor = Config.T.aiDamageFactor
@@ -336,7 +340,7 @@ func update(dt: float, time: float, track: Track, events: EventBus, others: Arra
 	var target_yaw := -steer * max_yaw * (1.0 if v_f >= 0 else -1.0)
 	var response: float = _yawResponse
 	if stun > 0:
-		response = 1.2
+		response = 2.2
 	if wrecked:
 		response = 0.6
 	ang_vel += (target_yaw - ang_vel) * minf(1.0, response * dt)
@@ -350,13 +354,13 @@ func update(dt: float, time: float, track: Track, events: EventBus, others: Arra
 	v_f = wx * fx + wz * fz
 	v_l = wx * -fz + wz * fx
 
-	var grip: float = _grip * _grip_factor * (1 - 0.45 * rear) * (0.8 if wheel_lost != 0.0 else 1.0)
+	var grip: float = _grip * _grip_factor * (1 - 0.45 * rear) * (0.8 if wheel_lost != 0.0 else 1.0) * weather_grip
 	if act and inp.handbrake:
 		grip = _handbrakeGrip
 	elif absf(v_l) > 3.5:
 		grip *= _driftGripFactor
 	if stun > 0:
-		grip *= 0.35
+		grip *= 0.65
 	if wrecked:
 		grip = 1.5
 	var vl_before := v_l
@@ -425,6 +429,15 @@ func update(dt: float, time: float, track: Track, events: EventBus, others: Arra
 	_collide_rails(track, dt, time, events)
 	d = proj.d
 	var fr := track.frame(proj.s, _fr)
+	# Settle after a crash: racers and police don't keep pinballing between the rails. Sideways speed
+	# across the road beyond a brisk lane change bleeds away, and so does the spin.
+	if role != "traffic" and not wrecked and time - last_contact_time < 1.8:
+		var lat := vx * fr.rx + vz * fr.rz
+		var excess := signf(lat) * maxf(0.0, absf(lat) - 3.0)
+		var k := 1.0 - exp(-3.5 * dt)
+		vx -= fr.rx * excess * k
+		vz -= fr.rz * excess * k
+		ang_vel *= exp(-2.5 * dt)
 	y = fr.y
 	along_speed = vx * fr.fx + vz * fr.fz
 	var along := cos(heading - fr.heading)
@@ -541,9 +554,9 @@ func _collide_rails(track: Track, dt: float, time: float, events: EventBus) -> v
 
 			# Bounce off a little instead of sticking: never leave the rail at less than a walking pace.
 			var away := vx * nx + vz * nz
-			if not wrecked and away < 1.2:
-				vx += nx * (1.2 - away)
-				vz += nz * (1.2 - away)
+			if not wrecked and away < 0.5:
+				vx += nx * (0.5 - away)
+				vz += nz * (0.5 - away)
 
 			var impact := -vn
 			var threshold := 3.5 if is_player else 2.0

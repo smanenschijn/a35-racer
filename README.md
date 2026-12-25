@@ -12,6 +12,8 @@ Zie [docs/GDD.md](docs/GDD.md) voor het volledige game design.
 - Op- en afritten, afgezet met hekken, pionnen, een pijlwagen en "AFGESLOTEN"-borden
 - Herkenningspunten: Blender-landmarks (raadhuis Raalte, Tokko Locco, Het Ravijn, Combiwet-tunnel, Stoomweverij, watertoren Wierden, Heraklus, Bouwhaus/IKEO, Metropool, UT, Grolsj Veste en brouwerij, Thuisbesteld) plus kerktorens, molens, een watertoren, tankstation, McDuck's, zendmast, schoorstenen, Avonturenpark Hellendoorn en De Waarbeek
 - 8 coureurs met eigen stickers en liveries; schade met deuken, krassen, gebarsten ruiten, vuil, onderdelen en zelfs een voorwiel die eraf vliegen, slijpvonken met rook en vuur, motorbrand en explosies
+- Licht en weer per etappe: de race loopt van de middag via regen en het blauwe uur de nacht in
+- Melodietoeter (H, d-pad omhoog of TOET): verkeer gaat opzij, rivalen toeteren terug
 - Verkeer, politie met wanted level, flitspalen en wegblokkades; etappes los of als "hele race", auto's vrijspelen, highscores, muziekspeler (zie [docs/muziek.md](docs/muziek.md))
 
 Kaartdata © [OpenStreetMap](https://www.openstreetmap.org/copyright)-bijdragers (ODbL). De route opnieuw opbouwen: `python3 tools/osm/build_campaign.py`
@@ -28,6 +30,7 @@ Kaartdata © [OpenStreetMap](https://www.openstreetmap.org/copyright)-bijdragers
 | Bullet time (slow-motion) | C | L3 of R3 (stick indrukken) |
 | Ram links / rechts | Q / E (licht geel op als er iemand binnen bereik is) | L1 / R1 |
 | Achterom kijken | V (vasthouden) | rechterstick naar beneden |
+| Toeteren (verkeer gaat opzij) | H | d-pad omhoog |
 | Terug op de weg | F (of de ↺-knop; gaat ook vanzelf als je vastzit) | △ / Y |
 | Herstart | R vasthouden | Select vasthouden |
 | Pauze | Esc / P | Start |
@@ -37,7 +40,7 @@ Kaartdata © [OpenStreetMap](https://www.openstreetmap.org/copyright)-bijdragers
 | Tuningpaneel | T | |
 
 De rijtoetsen zijn te wijzigen via *Besturing → Toetsen instellen* (bewaard in de browser).
-Op een telefoon kun je met je duim tussen ◀ en ▶ schuiven, kiest de RAM-knop zelf de kant en staat AUTO GAS standaard aan. Rechts zitten de actieknoppen in een ruit, zoals op een controller: NITRO onder je duim, REM links, RAM rechts, DRIFT boven en SLOW in de hoek. Zet je AUTO GAS uit, dan verschijnt er een GAS-pedaal naast de ruit.
+Op een telefoon kun je met je duim tussen ◀ en ▶ schuiven, kiest de RAM-knop zelf de kant en staat AUTO GAS standaard aan. Rechts zitten de actieknoppen in een ruit, zoals op een controller: NITRO onder je duim, REM links, RAM rechts, DRIFT boven, SLOW linksboven en TOET linksonder. Zet je AUTO GAS uit, dan verschijnt er een GAS-pedaal naast de ruit.
 
 ## Ontwikkelen
 
