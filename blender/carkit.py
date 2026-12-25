@@ -369,6 +369,33 @@ def mirror_x(obj, name):
     return dup
 
 
+def hug(objs, lift=0.007):
+    """Lay flat striping and lettering on the finished flanks: the body swells after they were placed."""
+    from mathutils.bvhtree import BVHTree
+    flat = [o for o in objs if o.type == 'MESH' and o.name.startswith(('livery_', 'politie_'))]
+    if not flat:
+        return
+    verts, polys = [], []
+    for o in objs:
+        if o.type != 'MESH' or max(o.dimensions) < 0.6 or not any(m and m.name.startswith('Paint') for m in o.data.materials):
+            continue
+        base = len(verts)
+        verts += [o.matrix_world @ v.co for v in o.data.vertices]
+        polys += [tuple(base + i for i in p.vertices) for p in o.data.polygons]
+    bvh = BVHTree.FromPolygons(verts, polys)
+    for o in flat:
+        inv = o.matrix_world.inverted()
+        text = o.name.startswith('politie_')      # lettering lies on the band and keeps its own thickness
+        inner = min(abs((o.matrix_world @ v.co).x) for v in o.data.vertices)
+        for v in o.data.vertices:
+            p = o.matrix_world @ v.co
+            sx = 1 if p.x > 0 else -1
+            hit = bvh.ray_cast(Vector((sx * 2.0, p.y, p.z)), Vector((-sx, 0, 0)), 2.0)[0]
+            if hit is not None and abs(hit.x - p.x) < 0.12:
+                extra = 0.004 + abs(p.x) - inner if text else 0.0
+                v.co = inv @ Vector((hit.x + sx * (lift + extra), p.y, p.z))
+
+
 def bake_ao(objs, rays=28, reach=0.75, darkest=0.0):
     """How much open air each vertex sees, as vertex colours (COLOR_0): dark in seams, wheel arches and under the car.
     Wheels only shade themselves, because they turn. The game multiplies its light with it (car.gdshader)."""
@@ -377,6 +404,7 @@ def bake_ao(objs, rays=28, reach=0.75, darkest=0.0):
     rng = random.Random(35)
     apply_modifiers(objs)
     bpy.context.view_layer.update()
+    hug(objs)
     dirs = []
     for k in range(rays):     # evenly over the sphere
         z = 1 - 2 * (k + 0.5) / rays
@@ -412,8 +440,12 @@ def bake_ao(objs, rays=28, reach=0.75, darkest=0.0):
         return BVHTree.FromPolygons(verts, polys)
 
     body = [o for o in meshes if not spins(o)]
-    solid = [o for o in body if not any(k in o.name for k in ('lettering', 'strap', 'buckle'))]   # these lie flat on a panel
-    jobs = [(body, tree(solid, True), reach)] + [([o], tree([o], False), 0.2) for o in meshes if spins(o)]
+    solid = [o for o in body if not any(k in o.name for k in ('lettering', 'politie', 'livery', 'strap', 'buckle'))]   # these lie flat on a panel
+    # Lamps and handles sitting on a big panel would hide its few corner points and drag black wedges across it.
+    large = [o for o in solid if max(o.dimensions) > 0.6]
+    panels = [o for o in body if max(o.dimensions) > 0.9]
+    small = [o for o in body if max(o.dimensions) <= 0.9]
+    jobs = [(panels, tree(large, True), reach), (small, tree(solid, True), reach)] + [([o], tree([o], False), 0.2) for o in meshes if spins(o)]
     for group, bvh, far in jobs:
         for o in group:
             me = o.data

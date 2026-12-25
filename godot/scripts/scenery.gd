@@ -129,6 +129,10 @@ func strip(pts: Array, half_w: float, m: Material, u_scale := 8.0) -> void:
 		var side := Vector3(dir.z, 0, -dir.x) * half_w
 		if i > 0:
 			v += (p - pts[i - 1]).length() / u_scale
+			if half_w > 1.0:     # a road or track, not a painted line: no houses or trees on it
+				var gap: float = (p - pts[i - 1]).length()
+				for k in ceili(gap / 5.0):
+					b.reserve((pts[i - 1] as Vector3).lerp(p, k * 5.0 / gap), half_w + 1.5)
 		var row := {"l": p + side, "r": p - side, "n": Vector3.UP, "v": v}
 		var bk := b._bucket(b._cell_key(p), m, false)
 		if cur == null:
@@ -582,6 +586,10 @@ func _parallel_rail(r: Dictionary) -> void:
 	b.ribbon({"s0": r.s0, "s1": r.s1, "dL": d - 2.4, "dR": d + 2.4, "yL": yb, "yR": yb, "step": 6.0}, _m("6b6258", 1.0))
 	for off in [-0.72, 0.72]:
 		b.ribbon({"s0": r.s0, "s1": r.s1, "dL": d + off - 0.04, "dR": d + off + 0.04, "yL": y, "yR": y, "step": 6.0}, _m("9aa0a6", 0.35, 0.9))
+	var at_s: float = r.s0
+	while at_s < r.s1:
+		b.reserve(t.point_at(at_s, d), 5.0)
+		at_s += 5.0
 	# Catenary masts.
 	var ss: float = r.s0
 	while ss < r.s1:

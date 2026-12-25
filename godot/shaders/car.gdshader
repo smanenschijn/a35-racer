@@ -84,7 +84,12 @@ void fragment() {
 		rough = mix(rough, 0.95, g);
 		coat *= 1.0 - g;
 	}
-	base = min(base, vec3(0.62));      // white paint still needs room for light
+	// White paint still needs room for light; the web adds light in sRGB, where it runs out sooner.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	base = min(base, vec3(0.36));
+#else
+	base = min(base, vec3(0.5));
+#endif
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	// Raindrops: small lenses that each catch a bit of sky.
 	if (wetness > 0.0 && coat > 0.2 && n.y > -0.3) {

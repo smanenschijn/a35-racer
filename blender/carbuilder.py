@@ -302,11 +302,13 @@ class Car:
                     prev = None
                     continue
                 base = len(verts)
-                verts.append((sx * (xa + lift), y, lo))
-                verts.append((sx * (xb + lift), y, z1))
+                rows = 5      # enough rows to follow the swell of the body (carkit.hug)
+                for r in range(rows + 1):
+                    verts.append((sx * (xa + (xb - xa) * r / rows + lift), y, lo + (z1 - lo) * r / rows))
                 if prev is not None:
-                    a, b = prev, base
-                    faces.append((a, b, b + 1, a + 1) if sx > 0 else (a, a + 1, b + 1, b))
+                    for r in range(rows):
+                        a, b = prev + r, base + r
+                        faces.append((a, b, b + 1, a + 1) if sx > 0 else (a, a + 1, b + 1, b))
                 prev = base
         return ck.mesh_object(name, verts, faces, [mat], col=col)
 

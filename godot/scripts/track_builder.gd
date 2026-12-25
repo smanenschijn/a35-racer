@@ -21,8 +21,8 @@ var track: Track
 var canals: Array = []
 var _spans: Array = []
 var _buckets := {}
-## Plots with a building on them: x, radius, z.
-var _plots: Array[Vector3] = []
+## Taken ground per cell of 60 m (buildings, side roads, railways): x, radius, z.
+var _plots := {}
 var _multi := {}
 var _mat_ids := {}
 var _fr := Track.Frame.new()
@@ -485,15 +485,32 @@ func _blocked(s: float, d: float, margin := 45.0) -> bool:
 
 ## Claim a round plot for a building, unless something already stands there.
 func claim(p: Vector3, r: float) -> bool:
-	for q: Vector3 in _plots:
-		if Vector2(p.x - q.x, p.z - q.z).length_squared() < (r + q.y) * (r + q.y):
-			return false
-	_plots.append(Vector3(p.x, r, p.z))
+	for c in _plot_cells(p, r):
+		for q: Vector3 in _plots.get(c, []):
+			if Vector2(p.x - q.x, p.z - q.z).length_squared() < (r + q.y) * (r + q.y):
+				return false
+	reserve(p, r)
 	return true
 
 
+## Keep a round spot free, whatever is there already.
+func reserve(p: Vector3, r: float) -> void:
+	for c in _plot_cells(p, r):
+		if not _plots.has(c):
+			_plots[c] = []
+		_plots[c].append(Vector3(p.x, r, p.z))
+
+
+func _plot_cells(p: Vector3, r: float) -> Array:
+	var out := []
+	for x in range(floori((p.x - r) / 60.0), floori((p.x + r) / 60.0) + 1):
+		for z in range(floori((p.z - r) / 60.0), floori((p.z + r) / 60.0) + 1):
+			out.append(Vector2i(x, z))
+	return out
+
+
 func _on_plot(p: Vector3) -> bool:
-	for q: Vector3 in _plots:
+	for q: Vector3 in _plots.get(Vector2i(floori(p.x / 60.0), floori(p.z / 60.0)), []):
 		if Vector2(p.x - q.x, p.z - q.z).length_squared() < q.y * q.y:
 			return true
 	return false
@@ -704,7 +721,7 @@ func _tunnel(s0: float, s1: float, concrete: StandardMaterial3D, grass: Material
 	if dual:
 		walls.append(MEDIAN)
 	for d in walls:
-		ribbon({"s0": s0, "s1": s1, "dL": d, "dR": d, "yL": func(s): return t.height_at(s) - 0.2, "yR": roof_y, "step": 4.0}, wall)
+		ribbon({"s0": s0, "s1": s1, "dL": d, "dR": d, "yL": func(s): return t.height_at(s) - 0.2, "yR": roof_y, "step": 4.0}, wall, true)     # casts: keeps the low sun out
 	# Concrete kerbs over the grass verges inside the tube.
 	var kerb := concrete.duplicate() as StandardMaterial3D
 	kerb.albedo_color = Color("8f8b84")
@@ -721,9 +738,9 @@ func _tunnel(s0: float, s1: float, concrete: StandardMaterial3D, grass: Material
 	for side in [outer[0] - 6, outer[1] + 6]:
 		var out: float = side - 10 if side < 0 else side + 10
 		if side < 0:
-			ribbon({"s0": s0 - 4, "s1": s1 + 4, "dL": out, "dR": side, "yL": zero, "yR": cover_y, "vScale": 8.0, "step": 4.0}, grass)
+			ribbon({"s0": s0 - 4, "s1": s1 + 4, "dL": out, "dR": side, "yL": zero, "yR": cover_y, "vScale": 8.0, "step": 4.0}, grass, true)
 		else:
-			ribbon({"s0": s0 - 4, "s1": s1 + 4, "dL": side, "dR": out, "yL": cover_y, "yR": zero, "vScale": 8.0, "step": 4.0}, grass)
+			ribbon({"s0": s0 - 4, "s1": s1 + 4, "dL": side, "dR": out, "yL": cover_y, "yR": zero, "vScale": 8.0, "step": 4.0}, grass, true)
 	# Ceiling light strips
 	var light := _box(0.5, 0.08, 4)
 	var light_mat := glow_mat(Color("fff1d0"), Color("ffe2a8"), 3.5)

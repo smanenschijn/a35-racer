@@ -723,6 +723,11 @@ func set_keys(k: Dictionary) -> void:
 	help.visible = not k.touch and not touch
 
 
+func clear_messages() -> void:
+	for c in _messages.get_children():
+		c.queue_free()
+
+
 func message(text: String, color: Variant = "#ffd400", big := false, duration := 1.4) -> void:
 	var col := Color(color) if color is String else color as Color
 	var lb := make_label(text, font_big, _z(84, 46) if big else _z(44, 26), col, 4)
@@ -730,7 +735,7 @@ func message(text: String, color: Variant = "#ffd400", big := false, duration :=
 	lb.add_theme_constant_override("outline_size", 6)
 	var holder := Control.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.custom_minimum_size = Vector2(0, lb.get_minimum_size().y)
+	holder.custom_minimum_size = Vector2(0, lb.get_minimum_size().y + lb.get_minimum_size().x * 0.07)     # they stand at a tilt
 	holder.add_child(lb)
 	lb.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	lb.grow_horizontal = Control.GROW_DIRECTION_BOTH

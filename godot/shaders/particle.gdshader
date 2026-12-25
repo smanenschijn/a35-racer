@@ -15,6 +15,7 @@ void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	VERTEX *= size * 1.7;     // the puff fills about 60 % of its cell
+	VERTEX.y += max(0.0, size * 0.55 - 0.15);     // it billows up from the road instead of being cut off by it
 	v_alpha = INSTANCE_CUSTOM.y;
 	v_seed = INSTANCE_CUSTOM.w;
 	v_sun = (VIEW_MATRIX * vec4(sun_ray.xyz, 0.0)).xyz;

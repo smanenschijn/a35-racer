@@ -201,6 +201,8 @@ func _full_repair(v: Vehicle) -> void:
 
 func reset() -> void:
 	var t := _track
+	if _hud != null:
+		_hud.clear_messages()
 	var start: float = t.features.startS
 	# Grid: two per row, rivals in RIVALS order, the player starts last.
 	var order := racers.slice(1)
