@@ -189,6 +189,11 @@ func build() -> void:
 			"stork": _stork(p)
 			"twence": _twence(p)
 			"kristalbad": _kristalbad(p)
+			"stadhuis": _town_hall(p)
+			"basiliek": _basilica(p)
+			"grotekerk": _old_church(p)
+			"museum": _museum(p)
+			"saxion": _tower_block(p)
 	b.root.add_child(root)
 
 
@@ -886,6 +891,8 @@ func _snack_bar(p: Dictionary) -> void:
 ## Radio mast: red and white sections with blinking red aircraft lights.
 func _mast(p: Dictionary) -> void:
 	var g := _ground_xf(p.s, p.d)
+	if not b.claim(g.origin, 6.0):      # something stands there: further into the fields
+		g = _ground_xf(p.s, p.d + signf(p.d) * 70.0)
 	var red := _m("c4161c", 0.6)
 	var white := _m("f2f2f2", 0.6)
 	var sections := 10
@@ -1191,6 +1198,182 @@ func _kristalbad(p: Dictionary) -> void:
 	for k in 16:
 		b.add_mesh(_box(0.3, 1.6, 0.3), g * Transform3D(Basis(), Vector3(40, 0.8, -k * 10 - 2)), _m("4a3424", 0.9))
 	_company_sign(g, "KRISTALBAD", Color("2a7ab8"), Color.WHITE, Vector3(-150, 3.2, 4), 6)
+
+
+# ------------------------------------------------------------------ town centres (Raalte, Hengelo, Enschede)
+
+## Clock faces on all four sides of a tower.
+func _clocks(a: Arch, x: float, z: float, y: float, half: float, r: float) -> void:
+	for k in 4:
+		a.side(k * PI / 2, half, 0.0, Transform3D(Basis(), Vector3(x, 0, z)))
+		var ring := []
+		for q in 20:
+			ring.append(Vector3(cos(q * TAU / 20) * r, y + sin(q * TAU / 20) * r, 0.12))
+		for q in 20:
+			a.tri(Vector3(0, y, 0.12), ring[q], ring[(q + 1) % 20], Arch.PLAIN, "ece6d4")
+		a.beam(Vector3(0, y, 0.18), Vector3(r * 0.45, y + r * 0.5, 0.18), 0.05 * r, Arch.PLAIN, "1a1a1a")
+		a.beam(Vector3(0, y, 0.18), Vector3(-r * 0.1, y + r * 0.82, 0.18), 0.04 * r, Arch.PLAIN, "1a1a1a")
+	a.at(0, 0, 0)
+
+
+## A town hall in Dutch 1930s brick: a long block and a tall square clock tower with a copper cap.
+func _town_hall(p: Dictionary) -> void:
+	var g := _ground_xf(p.s, p.d)
+	var a := Arch.new()
+	var brick := "8a4a32"
+	var stone := "d8d2c4"
+	var block := Transform3D(Basis(), Vector3(-14, 0, -6))
+	a.xf = block
+	a.walls(52, 18, 0, 15, Arch.BRICK, brick)
+	a.box(0, 0, 0, 52.6, 0.9, 18.6, Arch.PLAIN, stone)
+	a.hip(52, 18, 15, 21.5, 0.8, 36, Arch.TILES, "7d3a26")
+	for sd in [0.0, PI]:
+		a.side(sd, 9.0, 0.0, block)
+		for k in 9:
+			var x := -24.2 + k * 5.6
+			if x > 16.0 and sd == 0.0:
+				continue      # the tower stands here
+			a.window(x, 2.0, 2.2, 3.0, "eeece4", stone)
+			a.window(x, 6.6, 2.2, 5.6, "eeece4", stone)
+	a.side(0.0, 9.0, 0.0, block)
+	a.box(-7.5, 5.4, 0.9, 9, 0.4, 1.8, Arch.PLAIN, stone)      # balcony over the entrance
+	a.door(-9.0, 3.0, 3.8, "3d2a1c", stone)
+	a.at(0, 0, 0)
+	a.box(18, 0, 0, 10, 50, 10, Arch.BRICK, brick)
+	for y in [15.0, 40.0, 50.0]:
+		a.box(18, y, 0, 10.6, 0.7, 10.6, Arch.PLAIN, stone)
+	for k in 4:
+		a.side(k * PI / 2, 5.0, 0.0, Transform3D(Basis(), Vector3(18, 0, 0)))
+		for x in [-2.9, -0.6, 1.7]:
+			a.window(x, 19.0, 1.2, 14.0, "3a3630", stone)
+	_clocks(a, 18, 0, 45.4, 5.0, 2.4)
+	a.lathe(18, 0, [[6.4, 50.7], [5.4, 54], [2.4, 57], [2.2, 61], [0.05, 66]], 8, Arch.STEEL, "5f8f7c", false, 0.5)
+	a.beam(Vector3(18, 65, 0), Vector3(18, 69, 0), 0.08, Arch.STEEL, "c9a227")
+	a.ground(-8, 13, 64, 18, Arch.PAVING, "8f5f4c")
+	_put(a, g)
+	b.claim(g.origin + g.basis * Vector3(-10, 0, 0), 38.0)
+	_company_sign(g, String(p.name).to_upper(), Color("123f8c"), Color.WHITE, Vector3(-14, 3.2, 20), 10)
+
+
+## A big brick church with a very tall tower and spire (Sint-Lambertusbasiliek, the church in Raalte).
+func _basilica(p: Dictionary) -> void:
+	_big_church(p, "7a4030", "cfc3a4", 11.0, 54.0, 17.0, 29.0, 46.0, 34.0, true)
+
+
+## Enschede's Grote Kerk on the Oude Markt: grey sandstone, a squat tower with a short spire.
+func _old_church(p: Dictionary) -> void:
+	_big_church(p, "9c968a", "b9b3a4", 9.0, 38.0, 13.0, 22.5, 33.0, 13.0, false)
+
+
+## A town church: nave (half width, length, eaves, ridge) with buttresses, a tower and a spire, maybe a transept.
+func _big_church(p: Dictionary, wall: String, stone: String, hw: float, length: float, eaves: float, ridge: float, tower: float, spire: float, transept: bool) -> void:
+	var g := _ground_xf(p.s, p.d)
+	var a := Arch.new()
+	var slate := "35383d"
+	var kind := Arch.BRICK if transept else Arch.PLAIN
+	var nave := Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0, -5.0 - length / 2))
+	a.xf = nave
+	a.walls(length, hw * 2, 0, eaves, kind, wall)
+	a.gable(length, hw * 2, eaves, ridge, 0.5, Arch.TILES, slate, kind, wall, stone)
+	var bays := int(length / 6.0)
+	for sd in [0.0, PI]:
+		a.side(sd, hw, 0.0, nave)
+		for k in bays:
+			var x := -length / 2 + (k + 0.5) * length / bays
+			_pointed(a, x - 1.2, 3.0, 2.4, eaves - 8.0, stone)
+			a.box(x - length / bays / 2, 0, 0.6, 1.0, eaves - 2.0, 1.3, kind, wall, Arch.PLAIN, stone)
+	if transept:
+		var cross := Transform3D(Basis(), Vector3(0, 0, -5.0 - length * 0.68))
+		a.xf = cross
+		a.walls(hw * 3.2, 11, 0, eaves, kind, wall)
+		a.gable(hw * 3.2, 11, eaves, ridge - 4.0, 0.5, Arch.TILES, slate, kind, wall, stone)
+		for sd in [PI / 2, -PI / 2]:
+			a.side(sd, hw * 1.6, 0.0, cross)
+			_pointed(a, -1.8, 4.0, 3.6, eaves - 7.0, stone)
+	a.at(0, 0, 0)
+	a.lathe(0, -5.0 - length, [[hw * 0.8, 0], [hw * 0.8, eaves - 1.0], [0.1, ridge - 3.0, slate, Arch.TILES]], 8, kind, wall, false, 0.5)
+	var half := 5.0
+	a.box(0, 0, 0, half * 2, tower, half * 2, kind, wall)
+	for f in [0.34, 0.68, 1.0]:
+		a.box(0, tower * f - 0.3, 0, half * 2 + 0.6, 0.6, half * 2 + 0.6, Arch.PLAIN, stone)
+	for e in 4:
+		a.box(half - 0.2 if e % 2 == 0 else 0.2 - half, 0, half - 0.2 if e < 2 else 0.2 - half, 1.8, tower * 0.68, 1.8, kind, wall, Arch.PLAIN, stone)
+	for k in 4:
+		a.side(k * PI / 2, half)
+		for x in [-3.2, 1.0]:
+			a.quad(Vector3(x, tower * 0.84, 0.05), Vector3(x + 2.2, tower * 0.84, 0.05), Vector3(x + 2.2, tower * 0.96, 0.05), Vector3(x, tower * 0.96, 0.05), Arch.TILES, "2a2622")
+		if k == 0:
+			a.door(-1.6, 3.2, 4.6, "4a2f1c", stone)
+			_pointed(a, -1.5, tower * 0.38, 3.0, tower * 0.18, stone)
+	_clocks(a, 0, 0, tower * 0.76, half, 1.8)
+	a.lathe(0, 0, [[6.8, tower + 0.2], [5.0, tower + spire * 0.12], [0.05, tower + spire]], 8, Arch.TILES, slate, false, 0.5)
+	a.beam(Vector3(0, tower + spire - 0.5, 0), Vector3(0, tower + spire + 4.0, 0), 0.1, Arch.STEEL, "c9a227")
+	a.beam(Vector3(-1.0, tower + spire + 2.8, 0), Vector3(1.0, tower + spire + 2.8, 0), 0.1, Arch.STEEL, "c9a227")
+	a.ground(0, 10, 34, 18, Arch.PAVING, "8f5f4c")
+	a.ground(0, -5.0 - length / 2, hw * 2 + 22, length + 16, Arch.LAWN, "5a7430")
+	_put(a, g)
+	b.claim(g.origin, 18.0)
+	b.reserve(g.origin + g.basis * Vector3(0, 0, -length * 0.4), 24.0)
+	b.reserve(g.origin + g.basis * Vector3(0, 0, -length * 0.85), 24.0)
+
+
+## A pointed church window in a stone surround, on the current side of the building.
+func _pointed(a: Arch, x: float, y: float, w: float, h: float, stone: String) -> void:
+	a.quad(Vector3(x - 0.2, y - 0.2, 0.03), Vector3(x + w + 0.2, y - 0.2, 0.03), Vector3(x + w + 0.2, y + h, 0.03), Vector3(x - 0.2, y + h, 0.03), Arch.PLAIN, stone)
+	a.tri(Vector3(x - 0.2, y + h, 0.03), Vector3(x + w + 0.2, y + h, 0.03), Vector3(x + w / 2, y + h + w * 0.95, 0.03), Arch.PLAIN, stone)
+	a.window(x, y, w, h, "3a3630", stone)
+	var tip := Vector3(x + w / 2, y + h + w * 0.72, 0.05)
+	a.quad(Vector3(x, y + h, 0.05), Vector3(x + w, y + h, 0.05), tip, tip, Arch.WINDOW, "3a3630", 1, 1, Vector2(w, w))
+
+
+## Rijksmuseum Twenthe: a long low 1930s museum with a pale portico.
+func _museum(p: Dictionary) -> void:
+	var g := _ground_xf(p.s, p.d)
+	var a := Arch.new()
+	var stone := "e2dccb"
+	var hall := Transform3D(Basis(), Vector3(0, 0, -12))
+	a.xf = hall
+	a.walls(70, 24, 0, 10, Arch.BRICK, "a5794f")
+	a.hip(70, 24, 10, 15.5, 0.8, 48, Arch.TILES, "6a3a2a")
+	a.box(0, 0, 0, 70.6, 0.9, 24.6, Arch.PLAIN, stone)
+	for sd in [0.0, PI]:
+		a.side(sd, 12.0, 0.0, hall)
+		for k in 12:
+			var x := -33.0 + k * 5.8
+			if absf(x + 1.1) > 11.0 or sd != 0.0:
+				a.window(x, 2.4, 2.2, 5.2, "eeece4", stone)
+	a.at(0, 0, 0)
+	a.box(0, 0, 1.5, 21, 0.6, 8, Arch.PLAIN, "c9c2b0")
+	a.box(0, 10.4, 1.5, 21, 2.2, 8, Arch.PLAIN, stone)
+	for k in 6:
+		a.lathe(-8.75 + k * 3.5, 4.6, [[0.75, 0.6], [0.6, 1.2], [0.52, 9.8], [0.8, 10.4]], 12, Arch.PLAIN, "efe9db", true)
+	a.at(0, 0, 0.05)
+	a.door(-1.6, 3.2, 5.0, "3d2a1c", stone)
+	a.at(0, 0, 0)
+	a.ground(0, 13, 26, 16, Arch.PAVING, "a08a72")
+	a.ground(-26, 9, 24, 14, Arch.LAWN, "5a7430")
+	a.ground(26, 9, 24, 14, Arch.LAWN, "5a7430")
+	a.hedge(-38, -14, 16, 1.0)
+	a.hedge(14, 38, 16, 1.0)
+	_put(a, g)
+	b.claim(g.origin + g.basis * Vector3(0, 0, -4), 40.0)
+	_company_sign(g, "RIJKSMUSEUM TWENTHE", Color("6b3a1e"), Color.WHITE, Vector3(0, 2.6, 22), 8)
+
+
+## A Saxion-style high-rise: glass and white bands, with the name on top.
+func _tower_block(p: Dictionary) -> void:
+	var g := _ground_xf(p.s, p.d)
+	var a := Arch.new()
+	a.walls(26, 20, 4, 64, Arch.OFFICE, "e8e8e4", false)
+	a.box(0, 0, 0, 24, 4, 18, Arch.GLAZING, "2f4352")
+	a.box(0, 64, 0, 26.6, 1.2, 20.6, Arch.PLAIN, "e8e8e4", Arch.PLAIN, "6a6a68")
+	a.box(-4, 65.2, -2, 10, 3.4, 8, Arch.METAL, "9aa0a4")
+	a.box(-22, 0, -2, 20, 9, 22, Arch.OFFICE, "d9d6ce", Arch.GREEN, "6d7a4a")
+	a.ground(-6, 16, 50, 14, Arch.PAVING, "9a948a")
+	_put(a, g)
+	b.claim(g.origin + g.basis * Vector3(-6, 0, 0), 34.0)
+	var sign_m := _tex_m(Tex.brand(String(p.name).to_upper(), Color("e4002b"), Color.WHITE), 0.8)
+	b.add_mesh(_quad(18, 6), g * Transform3D(Basis(), Vector3(0, 60, 10.3)), sign_m, false)
 
 
 # ------------------------------------------------------------------ runtime

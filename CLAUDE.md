@@ -42,7 +42,7 @@ geef `--rendering-driver opengl3` mee.
   materiaal. Landmarks uit Blender krijgen hun soort via `Landmarks.LOOKS`.
 - Reserveer de plek van een nieuw gebouw met `TrackBuilder.claim()`, anders staan er bomen of huizen doorheen.
 - Budget: nieuwe dingen meten met de prestatieregel hierboven. Etappe 5 (nat, met spiegel) is de zwaarste.
-- Fonts die je bij het starten aanpast, moet je vasthouden (`main.gd::_fonts`); anders laadt Godot ze opnieuw zonder terugvalfont.
+- Gebruik de lettertypen met `-A35` in de naam: daar zitten pijlen, sterren en knopsymbolen in. Een symbool erbij: `tools/fonts/add_symbols.py`.
 - Namen van merken en plaatsen zijn knipogen (Mazdo, Bouwhaus): geen echte logo's of merknamen.
 - Taal: tekst in het spel, documentatie en commits in het Nederlands; code en codecommentaar in het Engels.
 - Alleen assets met CC0 of een vermelde vrije licentie; bron in de README.

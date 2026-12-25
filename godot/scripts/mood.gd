@@ -17,7 +17,7 @@ const STAGES := [
 	{ # 2 Nijverdal - Wierden: just after a shower, the sun behind you, a rainbow ahead and a wet road
 		"name": "Na de bui", "elev": 9.0, "az": 196.0, "sun": Color("ffd9a0"), "energy": 2.2, "fill": 0.1,
 		"ambient": 0.85, "amb_color": Color("a9b9d6"), "fog": Color("8f98a8"), "fog_begin": 120.0, "fog_end": 2300.0,
-		"exposure": 1.0, "night": 0.12, "wet": 1.0, "mist": 0.45, "shafts": 0.0,
+		"exposure": 1.0, "night": 0.12, "wet": 1.0, "grip": 0.86, "mist": 0.45, "shafts": 0.0,
 		"sky": {"zenith": Color("3d4c66"), "mid": Color("5d6a82"), "horizon": Color("8f98a8"), "glow": Color("ffc479"),
 			"cloud_lit": Color("d9c9b4"), "cloud_shade": Color("4b556c"), "ground": Color("4a4a40"),
 			"sun_power": 1.0, "cover": 0.78, "veil": 0.3, "rainbow": 1.0, "stars": 0.0, "moon": 0.0},
@@ -69,6 +69,7 @@ static func _lin(c: Color, k := 1.0) -> Vector4:
 func apply(stage: int) -> void:
 	var m: Dictionary = STAGES[clampi(stage, 0, STAGES.size() - 1)]
 	current = m
+	Vehicle.weather_grip = m.get("grip", 1.0)     # slippery after the shower
 	var e := deg_to_rad(m.elev)
 	var a := deg_to_rad(m.az)
 	sun_dir = Vector3(cos(e) * sin(a), sin(e), cos(e) * cos(a))

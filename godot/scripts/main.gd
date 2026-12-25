@@ -33,7 +33,6 @@ var _preview_id := "rx"
 var _campaign := {}
 var _ready_done := false
 var _loading: CanvasLayer
-var _fonts: Array[Font] = []
 var _auto := {}
 # Adaptive resolution: full sharpness whenever the device keeps up, a step down only when it doesn't.
 var _scale_max := 1.0
@@ -56,13 +55,6 @@ func _ready() -> void:
 	if OS.has_feature("mobile"):
 		_scale_max = 1.0
 		get_viewport().scaling_3d_scale = 0.8
-	# Arrows and controller symbols (→ ↺ ◀ ✕ △): in the browser there are no system fonts to fall back on.
-	var symbols: Font = load("res://assets/fonts/DejaVuSans-Bold.ttf")
-	for f in ["Bangers-Regular.ttf", "LiberationSans-Bold.ttf", "RussoOne-Regular.ttf"]:
-		var font: FontFile = load("res://assets/fonts/" + f)
-		font.allow_system_fallback = false # the same glyphs everywhere, so a missing one shows up here too
-		font.fallbacks = [symbols]
-		_fonts.append(font) # keep it: once freed, the next load() comes without the fallback
 	_show_loading()
 	# Two frames so the loading screen is on before the heavy lifting.
 	await get_tree().process_frame
@@ -160,14 +152,14 @@ func _show_loading() -> void:
 	title.bbcode_enabled = true
 	title.fit_content = true
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title.add_theme_font_override("normal_font", load("res://assets/fonts/Bangers-Regular.ttf"))
+	title.add_theme_font_override("normal_font", load("res://assets/fonts/Bangers-A35.ttf"))
 	title.add_theme_font_size_override("normal_font_size", 64)
 	title.text = "[color=#ff8a00]A35[/color] [color=#e8e8f0]RACER[/color]"
 	box.add_child(title)
 	var sub := Label.new()
 	sub.text = "auto's worden getankt…"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_override("font", load("res://assets/fonts/RussoOne-Regular.ttf"))
+	sub.add_theme_font_override("font", load("res://assets/fonts/RussoOne-A35.ttf"))
 	sub.add_theme_font_size_override("font_size", 16)
 	sub.add_theme_color_override("font_color", Color("ffd400"))
 	box.add_child(sub)
@@ -208,7 +200,7 @@ func _setup_world() -> void:
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 140.0
+	sun.directional_shadow_max_distance = 90.0 if OS.has_feature("web") else 140.0
 	sun.shadow_bias = 0.1
 	sun.shadow_normal_bias = 2.0
 	add_child(sun)

@@ -68,8 +68,8 @@ static func cached(key: String, w: int, h: int, fn: Callable, mipmaps := true, t
 
 static func _fonts() -> void:
 	if font_sign == null:
-		font_sign = load("res://assets/fonts/LiberationSans-Bold.ttf")
-		font_banner = load("res://assets/fonts/Bangers-Regular.ttf")
+		font_sign = load("res://assets/fonts/LiberationSans-Bold-A35.ttf")
+		font_banner = load("res://assets/fonts/Bangers-A35.ttf")
 
 
 static func _noise(c: Control, w: float, h: float, amount: int, alpha: float) -> void:

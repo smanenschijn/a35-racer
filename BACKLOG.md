@@ -26,5 +26,6 @@
 - [x] 2026-12-25: na de QA: rook niet meer afgesneden door de weg, zwarte vegen op achterkleppen weg, politiestrepen heel, zon niet meer
   door de tunnelwand, berichten verdwijnen bij een herstart en krijgen meer ruimte,
   huizen en bomen staan niet meer op zijwegen en spoor
+- [x] 2026-12-25: samengevoegd met glow-up 2 van main: stadhuizen, kerken, museum en Saksion in de nieuwe gebouwenstijl; het weer komt uit `mood.gd` (vervangt `atmosphere.gd`), de natte etappe 2 is gladder
 - [x] 2026-12-25: remsporen, spatwater, nieuwe rook, nitrovlammen en beeldeffecten voor nitro, slow motion en klappen
 - [x] 2026-12-25: pijltjes en sterren in de HUD kwamen in de browser niet door

@@ -34,13 +34,13 @@ static var T := {
 	"ramMassFactor": 2.5, # rammer counts as this much heavier during a hit
 	"aggressorRecoil": 0.65, # share of the impulse the aggressor does NOT feel (keeps its line)
 	"ramDamageFactor": 1.4,
-	"ramShoveSpeed": 11.0, # m/s sideways a rammed car gets launched with
+	"ramShoveSpeed": 8.0, # m/s sideways a rammed car gets launched with
 	"ramDamage": 30.0, # damage points a landed ram deals to the victim
 
 	# Collisions & damage
-	"carRestitution": 0.1,
+	"carRestitution": 0.04,
 	"carFriction": 0.35,
-	"railRestitution": 0.22, # a rail kicks you back onto the road a bit (sticking to it is no fun)
+	"railRestitution": 0.05, # barely any bounce off a rail: pinballing between them is no fun (the glide angle stops sticking)
 	"railGlide": 8.0, # how fast the car straightens along a rail it touches (1/s)
 	"railFriction": 0.25, # fraction of tangential speed lost per hard hit
 	"damagePerImpulse": 0.0008, # damage points per N·s of impulse

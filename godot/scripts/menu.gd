@@ -44,10 +44,10 @@ var _scroll: ScrollContainer
 
 func _ready() -> void:
 	layer = 5
-	_font_ui = load("res://assets/fonts/RussoOne-Regular.ttf")
+	_font_ui = load("res://assets/fonts/RussoOne-A35.ttf")
 	_font_italic = Hud.italic(_font_ui, 0.14)
-	_font_big = load("res://assets/fonts/Bangers-Regular.ttf")
-	_font_text = load("res://assets/fonts/LiberationSans-Bold.ttf")
+	_font_big = load("res://assets/fonts/Bangers-A35.ttf")
+	_font_text = load("res://assets/fonts/LiberationSans-Bold-A35.ttf")
 	touch = Config.is_touch()
 	var pts := DisplayServer.window_get_size().y / maxf(1.0, DisplayServer.screen_get_scale())
 	compact = pts < 600
@@ -583,7 +583,7 @@ func _render() -> void:
 			card.add_child(_bar("Gewicht", (c.mass - 1000) / 700.0))
 			card.add_child(_bar("Grip", (c.gripFactor - 0.9) / 0.17))
 			if not unlocked:
-				card.add_child(_label("🔒 Haal etappe %d om deze auto vrij te spelen" % Progress.UNLOCKS[id], _font_ui, 14, Color("ff9a3c")))
+				card.add_child(_label("Op slot: haal etappe %d om deze auto vrij te spelen" % Progress.UNLOCKS[id], _font_ui, 14, Color("ff9a3c")))
 			pick.add_child(card)
 			pick.add_child(_arrow("›", "car-next"))
 			box.add_child(pick)

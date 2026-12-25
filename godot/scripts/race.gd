@@ -115,8 +115,8 @@ func _init(deps: Dictionary) -> void:
 	debris.on_kick = func(at: Vector3, spd: float) -> void:
 		_fx.spark_burst(at.x, at.y, at.z, 8, 0, 0, 6)
 		var dist := Vector2(at.x - player.x, at.z - player.z).length()
-		if dist < 25:
-			_audio.crash(minf(4.0, spd * 0.06))
+		if dist < 60:
+			_audio.clank(clampf(1.0 - dist / 60.0, 0.2, 1.0))
 	player = _add_vehicle(Config.CARS.rx, "racer", true)
 	racers.append(player)
 	for id in Config.RIVALS:
@@ -170,7 +170,7 @@ func _add_vehicle(spec: Dictionary, role: String, is_player := false) -> Vehicle
 		if amount > 8:
 			debris.spawn_shards(p, Vector3(v.vx, 0, v.vz), model.paint_color(), mini(7, int(amount / 4.0)))
 		# A front wheel can come off when the front and that side are both smashed in.
-		if v.is_racer and v.wheel_lost == 0.0 and amount > 6 and v.damage.front > 70 and zone != "rear":
+		if v.is_racer and v.wheel_lost == 0.0 and amount > 6 and v.damage.front > (82 if v.is_player else 70) and zone != "rear":
 			var side := -1.0 if zone == "left" else (1.0 if zone == "right" else (1.0 if lx >= 0 else -1.0))
 			if v.damage["left" if side < 0 else "right"] > 45 and randf() < 0.6:
 				var w := model.lose_wheel(side)
@@ -530,8 +530,7 @@ func handle_input(c: InputCtl.Controls, real_dt: float) -> void:
 	if c.honk and state in ["racing", "countdown", "finished"]:
 		_audio.melody(HORNS.get(player.spec.id, "cucaracha"))
 		# Traffic ahead hears you and moves over.
-		TrafficManager.honk_s = player.s
-		TrafficManager.honk_until = Time.get_ticks_msec() + 2500
+		TrafficManager.honk(player.s)
 	if c.nextTrack:
 		_music.next()
 	if c.volumeUp or c.volumeDown:
@@ -682,6 +681,14 @@ func step(dt: float) -> void:
 		var v := ai.vehicle
 		v.damage_scale = Config.T.aiSingleDamage if t.is_single(v.s) else 1.0
 		ai.update(dt, t, all, player)
+		# Stuck behind traffic: honk (the traffic moves over, and you hear it when you're close).
+		if ai.wants_honk:
+			ai.wants_honk = false
+			TrafficManager.honk(v.s)
+			var dist := absf(v.s - player.s)
+			if dist < 120 and _sim_time - _last_rival_horn > 4:
+				_last_rival_horn = _sim_time
+				_audio.melody(HORNS.get(v.spec.id, "toettoet"), 0.4 * (1.0 - dist / 120.0))
 		if v.finished:
 			v.input.throttle = 0.0
 			v.input.brake = 0.5 if v.forward_speed > 0.5 else 0.0
@@ -1086,10 +1093,11 @@ func _junction_play(dt: float) -> void:
 	if sc == null:
 		return
 	sc.update(dt, player.s, maxf(0.0, player.forward_speed))
+	_crossing_sounds(dt, sc)
 	var p := player
 	for l in sc.lights:
 		if state == "racing" and not p.wrecked and _prev_player_s < l.stop and p.s >= l.stop and l.state == "red":
-			police.add_heat(0.6)
+			police.add_heat(0.4)
 			_hud.message("DOOR ROOD!", "#ff2a2a", false, 1.2)
 			_audio.flash()
 		if l.state == "red":
@@ -1180,3 +1188,29 @@ func _train_hits() -> void:
 			if v == player:
 				_hud.message("TREIN!!", "#ff2a2a", true, 2.0)
 				_announcer.say("Pas op, de trein!", true)
+
+
+## Bells while a level crossing is closed, the horn when its train comes, and a toot from a train
+## running alongside.
+var _bell_t := 0.0
+
+
+func _crossing_sounds(dt: float, sc) -> void:
+	_bell_t -= dt
+	for c in sc.crossings:
+		var dist: float = absf(c.s - player.s)
+		var level := clampf(1.0 - dist / 500.0, 0.0, 1.0)
+		if c.phase != "idle" and level > 0 and _bell_t <= 0:
+			_audio.bell(level)
+			_bell_t = 0.5
+		if c.phase == "train" and not c.get("horned", false):
+			c.horned = true
+			_audio.train_horn(maxf(0.25, level))
+		elif c.phase != "train":
+			c.horned = false
+	for r in sc.parallels:
+		if r.active and not r.get("horned", false) and absf(r.s - player.s) < 260:
+			r.horned = true
+			_audio.train_horn(0.5)
+		elif not r.active:
+			r.horned = false
