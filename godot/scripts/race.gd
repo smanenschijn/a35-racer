@@ -28,6 +28,8 @@ var stats := {}
 var showroom: Vehicle = null
 ## Called once the result is known (after the finish or when time runs out).
 var on_finished: Callable
+## Called when another stage is chosen (light and weather follow).
+var on_stage: Callable
 var paused := false
 var _countdown_t := 0.0
 var _countdown_step := 0
@@ -303,6 +305,8 @@ func set_stage(i: int) -> void:
 	stage_index = i
 	_track.set_stage(i)
 	reset()
+	if on_stage.is_valid():
+		on_stage.call(i)
 
 
 ## Menu → race.

@@ -183,7 +183,7 @@ func _junction(j: Dictionary) -> void:
 	var s: float = j.s
 	var w: float = j.width
 	var single := t.is_single(s)
-	var asphalt := _m("3a3b3e", 0.9)
+	var asphalt := TrackBuilder.land_mat("road_side")
 	for side in [1.0, -1.0]:
 		if (side > 0 and j.right) or (side < 0 and j.left):
 			_side_road(s, side, w, j.skew, asphalt, single)
@@ -328,7 +328,7 @@ func _head(xf: Transform3D, lamps: Array, box_m: Material) -> void:
 func _ramp(r: Dictionary) -> void:
 	var s: float = r.s
 	var off: bool = r.kind == "off"
-	var asphalt := _m("3d3e41", 0.9)
+	var asphalt := TrackBuilder.land_mat("road_side")
 	var P := Config.PAVED
 	# Taper (the extra lane) and the slip road curving away and down to the fields.
 	var t0 := s - 190.0 if off else s
@@ -517,7 +517,7 @@ func _train() -> Node3D:
 func _interchange(ic: Dictionary) -> void:
 	var s: float = ic.s
 	var concrete := _m("a8a49c", 0.9)
-	var asphalt := _m("3a3b3e", 0.85)
+	var asphalt := TrackBuilder.land_mat("road_side")
 	var wall := _m("c9c5bc", 0.8)
 	for e in [[-90.0, 0.55, 8.0], [110.0, -0.45, 14.5]]:
 		var cs: float = s + e[0]
@@ -921,7 +921,7 @@ func _twence(p: Dictionary) -> void:
 ## Kristalbad: the water retention basin between Hengelo and Enschede, with reed beds and a footbridge.
 func _kristalbad(p: Dictionary) -> void:
 	var g := _ground_xf(p.s, p.d)
-	var water := TrackBuilder.mat(Color("2c4a58"), 0.05, 0.4)
+	var water := TrackBuilder.land_mat("water")
 	b.add_mesh(_box(420, 0.1, 160), g * Transform3D(Basis(), Vector3(0, 0.05, -80)), water, false)
 	var reed := _cyl(0.0, 0.25, 2.2, 4)
 	for k in 500:

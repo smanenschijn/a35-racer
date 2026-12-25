@@ -22,7 +22,9 @@ var events := EventBus.new()
 var env: Environment
 var sun: DirectionalLight3D
 var fill: DirectionalLight3D
-var _sun_dir := Vector3.ZERO
+var mood: Mood
+var mirror: Mirror
+var roadside: Roadside
 var _accumulator := 0.0
 var _time := 0.0
 var _preview_id := "rx"
@@ -39,6 +41,8 @@ var _fast_t := 0.0
 var _up_wait := 6.0
 var _last_drop := -99.0
 var _warmup := 3.0
+## Testing (tests/look_view.gd): takes over the camera at the end of every frame.
+var look_override: Callable
 
 
 func _ready() -> void:
@@ -79,6 +83,10 @@ func _ready() -> void:
 	cam = ChaseCamera.new()
 	add_child(cam.camera)
 	cam.camera.current = true
+	mirror = Mirror.new(cam.camera, env, [TrackBuilder.land_mat("road"), TrackBuilder.land_mat("road_single"), TrackBuilder.land_mat("road_side")])
+	add_child(mirror)
+	roadside = Roadside.new(track, OS.has_feature("mobile") or OS.has_feature("web"))
+	add_child(roadside)
 	race = Race.new({
 		"parent": self, "track": track, "events": events, "fx": fx, "hud": hud, "audio": audio, "music": music,
 		"announcer": announcer, "cam": cam,
@@ -86,6 +94,8 @@ func _ready() -> void:
 		"key_label": func(a): return input.label(a),
 	})
 	race.on_finished = _on_finished
+	race.on_stage = _on_stage
+	_on_stage(race.stage_index)
 
 	touch = TouchControls.new()
 	touch.input = input
@@ -161,43 +171,26 @@ func _show_loading() -> void:
 
 
 func _setup_world() -> void:
-	# Golden-hour sun low in the west-southwest: behind you on the long run east to Enschede.
-	var elevation := deg_to_rad(3.5)
-	var azimuth := deg_to_rad(-75.0)
-	_sun_dir = Vector3(cos(elevation) * sin(azimuth), sin(elevation), cos(elevation) * cos(azimuth))
-
 	env = Environment.new()
-	# Golden hour: deep blue overhead, warm orange haze at the horizon, the sun just above it.
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("2c5f78")
-	sky_mat.sky_horizon_color = Color("e2a674")
-	sky_mat.sky_curve = 0.1
-	sky_mat.sky_energy_multiplier = 1.0
-	sky_mat.ground_horizon_color = Color("e8a070")
-	sky_mat.ground_bottom_color = Color("5a4c3e")
-	sky_mat.ground_curve = 0.05
-	sky_mat.sun_angle_max = 8.0
-	sky_mat.sun_curve = 0.08
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = load("res://shaders/sky.gdshader")
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY # static: computed once per stage
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 0.5
-	env.ambient_light_color = Color("ffd2a8")
-	env.ambient_light_energy = 0.8
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.95
 	env.tonemap_white = 6.0
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color("e8a070")
 	env.fog_density = 1.0
-	env.fog_depth_begin = 250.0
-	env.fog_depth_end = 2600.0
 	env.fog_sky_affect = 0.0
+	env.fog_depth_curve = 1.0
 	env.glow_enabled = true
 	env.glow_hdr_threshold = 1.0
 	env.glow_intensity = 0.7
@@ -208,15 +201,14 @@ func _setup_world() -> void:
 	add_child(we)
 
 	sun = DirectionalLight3D.new()
-	sun.light_color = Color("ffc48a")
-	sun.light_energy = 1.7
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 140.0
 	sun.shadow_bias = 0.1
 	sun.shadow_normal_bias = 2.0
-	sun.transform = Transform3D(Basis.looking_at(-_sun_dir, Vector3.UP), Vector3.ZERO)
 	add_child(sun)
+	mood = Mood.new(env, sun, sky_mat)
+	mood.apply(4)
 	# Soft fill from behind the camera so cars facing away from the low sun keep their colour.
 	fill = DirectionalLight3D.new()
 	fill.light_color = Color("9fb8ff")
@@ -228,6 +220,15 @@ func _setup_world() -> void:
 	add_child(builder.build())
 	landmarks = Landmarks.new(track, builder)
 	add_child(landmarks.root)
+
+
+## Every stage has its own light.
+func _on_stage(i: int) -> void:
+	mood.apply(i)
+	fill.light_energy = mood.current.fill
+	if mirror:
+		mirror.use(mood.current.wet > 0.0)
+		roadside.set_mood(mood.current)
 
 
 func _toggle_sound() -> void:
@@ -322,6 +323,8 @@ func _process(delta: float) -> void:
 		_showroom_camera()
 	else:
 		cam.camera.h_offset = 0.0
+	if look_override.is_valid():
+		look_override.call(cam.camera)
 	landmarks.update(0.0 if race.paused else real_dt)
 
 	# Fill light shines from behind the camera onto the player.
@@ -329,6 +332,9 @@ func _process(delta: float) -> void:
 	var to_car := Vector3(p.x, p.y, p.z) - cam.camera.global_position
 	if to_car.length() > 0.5:
 		fill.global_transform = Transform3D(Basis.looking_at(to_car.normalized() + Vector3(0, -0.4, 0), Vector3.UP), Vector3.ZERO)
+	roadside.update(0.0 if race.paused else real_dt * race.time_scale, p.s, cam.camera.global_position)
+	mirror.update(track.height_at(track.project(cam.camera.global_position.x, cam.camera.global_position.z, roundi(p.s / track.spacing)).s))
+	mood.headlights(Vector3(p.x, p.y + 0.6, p.z), Vector3(sin(p.heading), 0, cos(p.heading)), not p.wrecked, p.speed)
 	_auto_step(real_dt)
 
 
@@ -353,7 +359,10 @@ func _adapt_resolution(real_dt: float) -> void:
 	else:
 		_slow_t = 0.0
 		_fast_t = 0.0
-	if _slow_t > 2 and vp.scaling_3d_scale > 0.55:
+	if _slow_t > 2 and mirror.step_down():
+		_slow_t = 0.0
+		_warmup = 0.5
+	elif _slow_t > 2 and vp.scaling_3d_scale > 0.55:
 		if _time - _last_drop < _up_wait + 4:
 			_up_wait = minf(60.0, _up_wait * 2)
 		vp.scaling_3d_scale = maxf(0.5, vp.scaling_3d_scale - 0.125)

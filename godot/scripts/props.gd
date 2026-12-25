@@ -14,6 +14,7 @@ static func foliage_material() -> ShaderMaterial:
 	if _foliage == null:
 		_foliage = ShaderMaterial.new()
 		_foliage.shader = load("res://shaders/foliage.gdshader")
+		_foliage.set_shader_parameter("leaf_tex", load("res://assets/textures/leaves.png"))
 	return _foliage
 
 
@@ -57,26 +58,50 @@ static func _icosphere(subdiv: int) -> Array:
 	return [v, f]
 
 
-## One leafy cluster: a lumpy sphere whose normals point away from the crown centre (soft, foliage-like
-## shading), darker towards the inside and bottom of the crown.
-static func _blob(st: SurfaceTool, c: Vector3, r: Vector3, crown: Vector3, crown_r: float, top: Color, bottom: Color, sway: float, seed_v: float) -> void:
-	var ico := _icosphere(1)
+## One leafy cluster: a small dark lumpy core with cards full of leaves standing out of it on all sides (cell 0..3 of
+## leaves.png: broad leaves, birch, needles, willow). Normals point away from the crown centre, so the whole crown shades
+## as one soft shape; darker towards the inside and the bottom.
+static func _blob(st: SurfaceTool, c: Vector3, r: Vector3, crown: Vector3, crown_r: float, top: Color, bottom: Color, sway: float, seed_v: float, cell := 0, cards := 13) -> void:
+	var shade := func(p: Vector3, own: Vector3, k: float) -> void:
+		var out := p - crown
+		var hgt := clampf((p.y - (crown.y - crown_r)) / (2.0 * crown_r), 0.0, 1.0)
+		var inner := clampf(out.length() / crown_r, 0.0, 1.0)
+		var col := bottom.lerp(top, hgt) * (0.5 + 0.5 * inner) * k
+		col.a = sway * clampf(p.y / (crown.y + crown_r), 0.2, 1.0)
+		st.set_color(col)
+		st.set_normal((out.normalized() * 0.7 + own * 0.3).normalized())
+	var ico := _icosphere(0 if cards > 0 else 1)
 	var verts: Array = ico[0]
 	var pts := []
 	for p: Vector3 in verts:
 		var lump := 1.0 + 0.28 * _n3(p * 2.2 + Vector3(seed_v, seed_v * 1.7, -seed_v))
-		pts.append(c + p * r * lump)
+		pts.append(c + p * r * lump * (0.74 if cards > 0 else 1.0))
 	for tri in ico[1]:
 		for k in [0, 2, 1]:
-			var p: Vector3 = pts[tri[k]]
-			var out := (p - crown)
-			var n := (out.normalized() * 0.75 + (verts[tri[k]] as Vector3) * 0.25).normalized()
-			var hgt := clampf((p.y - (crown.y - crown_r)) / (2.0 * crown_r), 0.0, 1.0)
-			var inner := clampf(out.length() / crown_r, 0.0, 1.0)
-			var col := bottom.lerp(top, hgt) * (0.62 + 0.38 * inner)
-			col.a = sway * clampf(p.y / (crown.y + crown_r), 0.2, 1.0)
-			st.set_color(col)
-			st.set_normal(n)
+			shade.call(pts[tri[k]], verts[tri[k]], 0.72 if cards > 0 else 1.0)
+			st.set_uv(Vector2(-1, -1))
+			st.add_vertex(pts[tri[k]])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(seed_v)
+	var corner := Vector2(cell % 2, cell / 2) * 0.5
+	for i in cards:
+		# Spread evenly over the ball (golden angle), leaning outwards, each turned at random.
+		var y := 1.0 - 2.0 * (i + 0.5) / cards
+		var ring := sqrt(1.0 - y * y)
+		var dir := Vector3(cos(i * 2.39996 + seed_v) * ring, y, sin(i * 2.39996 + seed_v) * ring)
+		var at := c + dir * r * rng.randf_range(0.55, 0.9)
+		var face := (dir + Vector3(rng.randf_range(-0.8, 0.8), rng.randf_range(-0.5, 0.5), rng.randf_range(-0.8, 0.8))).normalized()
+		var side := face.cross(Vector3.UP if absf(face.y) < 0.9 else Vector3.RIGHT).normalized()
+		var up := side.cross(face).normalized()
+		var turn := rng.randf_range(-0.6, 0.6) if cell >= 2 else rng.randf() * TAU
+		var u := side * cos(turn) + up * sin(turn)
+		var w := up * cos(turn) - side * sin(turn)
+		var half := (r.x + r.y + r.z) / 3.0 * rng.randf_range(0.62, 0.86)
+		var tone := rng.randf_range(0.85, 1.2)
+		for q in [[-1, 1, 0, 0], [1, 1, 1, 0], [1, -1, 1, 1], [-1, 1, 0, 0], [1, -1, 1, 1], [-1, -1, 0, 1]]:
+			var p: Vector3 = at + (u * q[0] + w * q[1]) * half
+			shade.call(p, dir, tone)
+			st.set_uv(corner + Vector2(0.004 + q[2] * 0.492, 0.004 + q[3] * 0.492))
 			st.add_vertex(p)
 
 
@@ -97,6 +122,7 @@ static func _limb(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float,
 			c.a = 0.0
 			st.set_color(c)
 			st.set_normal(quad[k][1])
+			st.set_uv(Vector2(-1, -1))
 			st.add_vertex(quad[k][0])
 
 
@@ -132,7 +158,7 @@ static func tree(kind: String, variant := 0) -> ArrayMesh:
 				var a := rng.randf() * TAU
 				var rr := rng.randf_range(0.5, 3.4)
 				var c := crown + Vector3(cos(a) * rr, rng.randf_range(-1.2, 1.8), sin(a) * rr)
-				_blob(st, c, Vector3.ONE * rng.randf_range(1.7, 2.5), crown, 4.6, Color("4a6624"), Color("1f3410"), 1.0, rng.randf() * 10)
+				_blob(st, c, Vector3.ONE * rng.randf_range(1.7, 2.5), crown, 4.6, Color("5b7a2a"), Color("24390f"), 1.0, rng.randf() * 10, 0, 14)
 		"berk":
 			# Birch: slender white trunk with black marks, light airy crown.
 			var crown := Vector3(0, 8.5, 0)
@@ -143,7 +169,7 @@ static func tree(kind: String, variant := 0) -> ArrayMesh:
 			for k in 7:
 				var a := rng.randf() * TAU
 				var c := crown + Vector3(cos(a) * rng.randf_range(0.3, 1.7), rng.randf_range(-2.5, 2.6), sin(a) * rng.randf_range(0.3, 1.7))
-				_blob(st, c, Vector3(1.3, 1.8, 1.3) * rng.randf_range(0.8, 1.15), crown, 3.6, Color("6f8a30"), Color("38541a"), 1.0, rng.randf() * 10)
+				_blob(st, c, Vector3(1.3, 1.8, 1.3) * rng.randf_range(0.8, 1.15), crown, 3.6, Color("8a9c38"), Color("3f5a1c"), 1.0, rng.randf() * 10, 1, 12)
 		"populier":
 			# Poplar: tall and columnar, in rows along farm lanes.
 			var crown := Vector3(0, 12.0, 0)
@@ -151,7 +177,7 @@ static func tree(kind: String, variant := 0) -> ArrayMesh:
 			for k in 8:
 				var c := Vector3(rng.randf_range(-0.5, 0.5), 5.5 + k * 1.7, rng.randf_range(-0.5, 0.5))
 				var r := 1.9 * (1.0 - absf(k - 3.5) / 6.0)
-				_blob(st, c, Vector3(r, 1.6, r), crown, 7.5, Color("587426"), Color("263f12"), 1.0, rng.randf() * 10)
+				_blob(st, c, Vector3(r, 1.6, r), crown, 7.5, Color("6c8a30"), Color("2a4414"), 1.0, rng.randf() * 10, 1, 12)
 		"den":
 			# Scots pine (Sallandse Heuvelrug): tall bare red-brown trunk, flat dark clusters on top.
 			var crown := Vector3(0, 12.5, 0)
@@ -160,7 +186,7 @@ static func tree(kind: String, variant := 0) -> ArrayMesh:
 				var a := rng.randf() * TAU
 				var c := crown + Vector3(cos(a) * rng.randf_range(0.5, 2.6), rng.randf_range(-1.2, 1.0), sin(a) * rng.randf_range(0.5, 2.6))
 				_limb(st, Vector3(0.2, 10.5, 0), c, 0.1, 0.05, Color("7a4a32"))
-				_blob(st, c, Vector3(1.9, 0.95, 1.9) * rng.randf_range(0.8, 1.2), crown, 3.4, Color("3f5a2c"), Color("1e3318"), 0.6, rng.randf() * 10)
+				_blob(st, c, Vector3(1.9, 0.95, 1.9) * rng.randf_range(0.8, 1.2), crown, 3.4, Color("4a6a34"), Color("1f361a"), 0.6, rng.randf() * 10, 2, 13)
 		"spar":
 			# Spruce: stacked dark cones.
 			_limb(st, Vector3.ZERO, Vector3(0, 2.5, 0), 0.25, 0.2, bark)
@@ -183,6 +209,22 @@ static func tree(kind: String, variant := 0) -> ArrayMesh:
 						c.a = clampf(p.y / 14.0, 0.0, 1.0) * 0.5
 						st.set_color(c)
 						st.set_normal((Vector3(p.x, 0.6 * r, p.z)).normalized())
+						st.set_uv(Vector2(-1, -1))
+						st.add_vertex(p)
+				for i in 9:       # branches hanging over the edge of each tier
+					var a := TAU * (i + 0.5 * (k % 2)) / 9.0
+					var dir := Vector3(cos(a), 0, sin(a))
+					var side := Vector3(-dir.z, 0, dir.x)
+					var hang := dir * 0.75 + Vector3.DOWN * 0.45
+					var at := Vector3(0, y + 1.5, 0) + dir * r * 0.4
+					var ln := r * 0.75 + 0.45
+					for q in [[-1, 0, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1], [-1, 0, 0, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]:
+						var p: Vector3 = at + side * q[0] * (0.5 + r * 0.32) + hang * q[1] * ln
+						var c := col_bot.lerp(col_top, 0.35 + 0.65 * q[1]) * 1.15
+						c.a = clampf(p.y / 14.0, 0.0, 1.0) * 0.5
+						st.set_color(c)
+						st.set_normal((dir + Vector3.UP * 0.5).normalized())
+						st.set_uv(Vector2(0.004 + q[2] * 0.492, 0.504 + q[3] * 0.492))
 						st.add_vertex(p)
 		"wilg":
 			# Pollard willow along ditches: a fat gnarled stump with a ball of thin shoots.
@@ -190,7 +232,7 @@ static func tree(kind: String, variant := 0) -> ArrayMesh:
 			_limb(st, Vector3.ZERO, Vector3(0.15, 2.6, 0), 0.5, 0.42, Color("5b5143"), 7)
 			for k in 5:
 				var c := crown + Vector3(rng.randf_range(-1.2, 1.2), rng.randf_range(-0.4, 1.0), rng.randf_range(-1.2, 1.2))
-				_blob(st, c, Vector3(1.3, 1.5, 1.3) * rng.randf_range(0.8, 1.2), crown, 2.4, Color("7e9064"), Color("434f30"), 1.0, rng.randf() * 10)
+				_blob(st, c, Vector3(1.3, 1.5, 1.3) * rng.randf_range(0.8, 1.2), crown, 2.4, Color("8d9f6c"), Color("475433"), 1.0, rng.randf() * 10, 3, 14)
 	var mesh := _finish(st)
 	_cache[key] = mesh
 	return mesh

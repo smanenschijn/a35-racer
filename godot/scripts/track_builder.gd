@@ -58,6 +58,32 @@ static func mat(color: Color, rough := 0.9, metal := 0.0, tex: Texture2D = null)
 	return m
 
 
+static var _shader_mats := {}
+
+
+## One of the landscape shaders: road | road_single | road_side | field | verge | median | hill | water | rail.
+static func land_mat(kind: String) -> ShaderMaterial:
+	if _shader_mats.has(kind):
+		return _shader_mats[kind]
+	var m := ShaderMaterial.new()
+	if kind.begins_with("road"):
+		m.shader = load("res://shaders/road.gdshader")
+		m.set_shader_parameter("asphalt_tex", load("res://assets/textures/asphalt.jpg"))
+		m.set_shader_parameter("asphalt_n", load("res://assets/textures/asphalt_n.jpg"))
+		m.set_shader_parameter("kind", {"road": 0.0, "road_single": 1.0, "road_side": 2.0}[kind])
+		var e: Array = Config.LANE_EDGES
+		m.set_shader_parameter("lanes", Vector4(e[0], e[1], e[2], PAVED))
+	elif kind == "water" or kind == "rail":
+		m.shader = load("res://shaders/%s.gdshader" % kind)
+	else:
+		m.shader = load("res://shaders/ground.gdshader")
+		m.set_shader_parameter("verge", 1.0 if kind in ["verge", "median"] else 0.0)
+		m.set_shader_parameter("median", kind == "median")
+		m.set_shader_parameter("tint_by_vertex", kind == "hill")
+	_shader_mats[kind] = m
+	return m
+
+
 static func glow_mat(color: Color, emission: Color, energy: float) -> StandardMaterial3D:
 	var m := mat(color, 0.5)
 	m.emission_enabled = true
@@ -146,6 +172,8 @@ func _flush() -> void:
 		mi.mesh = am
 		mi.position = b.origin
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if b.cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if b.mat is ShaderMaterial and b.mat.shader.resource_path.ends_with("road.gdshader"):
+			mi.layers = Mirror.ROAD_LAYER
 		root.add_child(mi)
 	_buckets.clear()
 	for e: Dictionary in _multi.values():
@@ -249,15 +277,17 @@ func build() -> Node3D:
 		_spans.append({"c": c, "half": maxf(24.0, (b.s1 - b.s0) / 2.0 + 4.0), "canal": b.canal, "rail": b.get("rail", false)})
 
 	# --- Materials ---
-	var road := mat(Color.WHITE, 0.82, 0.05, Tex.road())
-	var grass := mat(Color.WHITE, 1.0, 0.0, Tex.grass())
+	var road := land_mat("road")
+	var grass := land_mat("verge")
 	grass_mat = grass
 	var concrete := mat(Color.WHITE, 0.9, 0.0, Tex.concrete())
 	var metal := mat(Color("b8bcc0"), 0.35, 0.85)
 	metal.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var rail_m := mat(Color.WHITE, 0.45, 0.7, Tex.rail())
-	rail_m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var road_single := mat(Color.WHITE, 0.82, 0.05, Tex.single_road())
+	var rail_m := land_mat("rail")
+	var road_single := land_mat("road_single")
+	for tu in f.tunnels:
+		for m in [road, road_single]:
+			m.set_shader_parameter("tunnel", Vector4(tu.s0, tu.s1, 0, 0))
 
 	# Cross-section runs: dual (motorway-style, separate carriageways) and single
 	# (one carriageway, oncoming traffic in the left lane, no median).
@@ -284,7 +314,7 @@ func build() -> Node3D:
 	var zero := func(_s: float) -> float: return 0.0
 	ribbon({"dL": PAVED, "dR": VERGE, "yL": verge, "yR": verge, "vScale": 8.0, "uR": 0.4, "step": 4.0}, grass)
 	for d in duals:
-		ribbon({"s0": d[0], "s1": d[1], "dL": OPP_IN, "dR": -PAVED, "yL": verge, "yR": verge, "vScale": 8.0, "uR": 0.3, "step": 4.0}, grass)
+		ribbon({"s0": d[0], "s1": d[1], "dL": OPP_IN, "dR": -PAVED, "yL": verge, "yR": verge, "vScale": 8.0, "uR": 0.3, "step": 4.0}, land_mat("median"))
 		ribbon({"s0": d[0], "s1": d[1], "dL": LEFT_DUAL, "dR": OPP_OUT, "yL": verge, "yR": verge, "vScale": 8.0, "uR": 0.4, "step": 4.0}, grass)
 	for r in singles:
 		ribbon({"s0": r.s0, "s1": r.s1, "dL": LEFT_SINGLE, "dR": -PAVED, "yL": verge, "yR": verge, "vScale": 8.0, "uR": 0.4, "step": 4.0}, grass)
@@ -727,8 +757,7 @@ func _hills(s_centre: float, d_centre: float) -> void:
 			row.append([Vector3(fr.x + fr.rx * d, y, fr.z + fr.rz * d), c])
 		grid.append(row)
 	# Flat-shaded triangles with vertex colours.
-	var m := mat(Color.WHITE, 1.0)
-	m.vertex_color_use_as_albedo = true
+	var m := land_mat("hill")
 	var key := _cell_key(grid[seg_w / 2][seg_a / 2][0])
 	var b := _bucket(key, m, true, true)
 	var tri := func(p0: Array, p1: Array, p2: Array) -> void:
@@ -781,13 +810,11 @@ func _ground() -> void:
 	var size := hi - lo
 	var center := (lo + hi) / 2
 	var extent := maxf(size.x, size.y) + 6000
-	var m := mat(Color.WHITE, 1.0, 0.0, Tex.field())
-	m.uv1_scale = Vector3(extent / 900, extent / 900, 1)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(extent, extent)
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
-	mi.material_override = m
+	mi.material_override = land_mat("field")
 	mi.position = Vector3(center.x, 0, center.y)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
@@ -806,7 +833,7 @@ func _underpass(c: float, half: float, canal: bool, rail := false) -> void:
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(3000, width)
 		water.mesh = plane
-		water.material_override = mat(Color("1d3f55"), 0.08, 0.6)
+		water.material_override = land_mat("water")
 		water.position.y = 0.08
 		holder.add_child(water)
 		var bank_mat := mat(Color("7a776f"), 0.9)
@@ -849,7 +876,7 @@ func _underpass(c: float, half: float, canal: bool, rail := false) -> void:
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(1600, 7.5)
 		road.mesh = plane
-		road.material_override = mat(Color("38393c"), 0.85)
+		road.material_override = land_mat("road_side")
 		road.position.y = 0.06
 		var line := MeshInstance3D.new()
 		var lp := PlaneMesh.new()
@@ -865,7 +892,7 @@ func _underpass(c: float, half: float, canal: bool, rail := false) -> void:
 ## Ditches (sloten) along the foot of the embankments, broken where something crosses.
 func _ditches() -> void:
 	var t := track
-	var water := mat(Color("23333a"), 0.06, 0.4)
+	var water := land_mat("water")
 	var y := func(_s: float) -> float: return 0.02
 	var s0 := 0.0
 	var s := 0.0
