@@ -211,9 +211,6 @@ static func _template(spec: Dictionary) -> Template:
 		var scene: Node3D = _scenes[model].instantiate()
 		car = scene.get_child(0) if scene.get_child_count() == 1 else scene
 		wheel_r = car.get_meta("extras", {}).get("wheel_r", 0.31)
-	elif spec.get("kind", "") == "truck":
-		car = _build_truck(spec)
-		wheel_r = 0.52
 	else:
 		car = _build_box_car(spec)
 		wheel_r = 0.33
@@ -547,37 +544,6 @@ static func _add_wheel(car: Node3D, x: float, z: float, r: float, steer: bool, w
 	_part(wheel, rim, "Chrome", Color("cccccc"), Vector3.ZERO, {}, Vector3(0, 0, PI / 2), 1.0, 0.25)
 
 
-static func _build_truck(spec: Dictionary) -> Node3D:
-	var car := Node3D.new()
-	var L := Config.total_length(spec)
-	var W: float = spec.width
-	var cab_len := 2.3
-	var paint := Config.color(spec.color)
-	_part(car, _boxm(W * 0.98, 2.6, cab_len), "Paint", paint, Vector3(0, 0.65 + 1.3, L / 2 - cab_len / 2), {"deform": 1.0, "zone": "front"})
-	_part(car, _quad(W * 0.85, 0.9), "Glass", Color(0.05, 0.08, 0.09, 0.8), Vector3(0, 2.55, L / 2 + 0.01))
-	_part(car, _boxm(W * 0.9, 0.6, 0.06), "Trim", Color("151515"), Vector3(0, 1.1, L / 2 + 0.02))
-	for side in [-1, 1]:
-		_part(car, _boxm(0.4, 0.18, 0.05), "HeadLight", Color.WHITE, Vector3(side * (W / 2 - 0.35), 0.75, L / 2 + 0.03))
-	# Trailer with company lettering.
-	var tl := L - cab_len - 0.4
-	var company: String = spec.get("trailerText", "Tukker Transport")
-	var lettering := Tex.text(company, Color("eeeeee"), Color("1d3f7a"), 1024, 192, 110, true)
-	_part(car, _boxm(W, 2.9, tl), "Trailer", Color("e6e6e6"), Vector3(0, 1.15 + 1.45, -L / 2 + tl / 2), {"deform": 1.0})
-	for side in [-1, 1]:
-		_part(car, _quad(tl * 0.98, 2.8), "Lettering", Color.WHITE, Vector3(side * (W / 2 + 0.01), 1.15 + 1.45, -L / 2 + tl / 2),
-			{}, Vector3(0, side * PI / 2, 0), 0.0, 0.6, lettering)
-	_part(car, _boxm(W * 0.7, 0.35, L - 0.4), "Trim", Color("151515"), Vector3(0, 0.9, 0))
-	for sx in [-1, 1]:
-		_part(car, _boxm(0.4, 0.16, 0.05), "BrakeLight", Color.WHITE, Vector3(sx * (W / 2 - 0.3), 1.0, -L / 2 - 0.02))
-	_part(car, _quad(0.52, 0.115), "Plate", Color.WHITE, Vector3(0, 0.8, -L / 2 - 0.03), {}, Vector3(0, PI, 0))
-	for sx in [-1, 1]:
-		_add_wheel(car, sx * (W / 2 - 0.2), L / 2 - 1.2, 0.52, false, 0.32)
-		_add_wheel(car, sx * (W / 2 - 0.2), L / 2 - 4.2, 0.52, false, 0.32)
-		for z in [-L / 2 + 1.2, -L / 2 + 2.5, -L / 2 + 3.8]:
-			_add_wheel(car, sx * (W / 2 - 0.2), z, 0.52, false, 0.32)
-	return car
-
-
 ## Fallback when a Blender model is missing: a simple boxy car.
 static func _build_box_car(spec: Dictionary) -> Node3D:
 	var car := Node3D.new()
@@ -598,31 +564,10 @@ static func _build_box_car(spec: Dictionary) -> Node3D:
 
 ## A towed caravan behind the car (positions in the car's body space).
 static func _build_caravan(spec: Dictionary, car_offset: float) -> Node3D:
-	var T: float = spec.trailerLength
-	var L := Config.total_length(spec)
-	if _scenes.has("caravan"):
-		var scene: Node3D = _scenes["caravan"].instantiate()
-		scene.name = "caravan"
-		scene.position.z = -L / 2 + T / 2 - car_offset
-		return scene
-	var g := Node3D.new()
-	g.name = "caravan"
-	g.position.z = -L / 2 + T / 2 - car_offset
-	_part(g, _boxm(2.2, 2.2, T), "White", Color("f2f2f2"), Vector3(0, 0.45 + 1.1, 0), {"deform": 1.0}, Vector3.ZERO, 0.0, 0.5)
-	_part(g, _boxm(2.22, 0.18, T * 0.98), "Stripe", Color("9a6a3a"), Vector3(0, 1.1, 0))
-	_part(g, _boxm(2.23, 0.5, T * 0.5), "Glass", Color(0.05, 0.08, 0.09, 0.8), Vector3(0, 1.75, 0.2))
-	_part(g, _boxm(0.1, 0.1, 1.1), "Trim", Color("151515"), Vector3(0, 0.45, T / 2 + 0.5))
-	for sx in [-1, 1]:
-		_part(g, _boxm(0.3, 0.12, 0.04), "BrakeLight", Color.WHITE, Vector3(sx * 0.85, 0.75, -T / 2 - 0.02))
-		# Wheels sit in the body: a caravan doesn't steer, and its axle is drawn with it.
-		var tyre := CylinderMesh.new()
-		tyre.top_radius = 0.3
-		tyre.bottom_radius = 0.3
-		tyre.height = 0.24
-		tyre.radial_segments = 12
-		tyre.rings = 1
-		_part(g, tyre, "Tyre", Color("111111"), Vector3(sx * 1.0, 0.3, 0), {}, Vector3(0, 0, PI / 2), 0.0, 0.9)
-	return g
+	var scene: Node3D = _scenes["caravan"].instantiate()
+	scene.name = "caravan"
+	scene.position.z = -Config.total_length(spec) / 2 + spec.trailerLength / 2 - car_offset
+	return scene
 
 
 # ------------------------------------------------------------------ runtime

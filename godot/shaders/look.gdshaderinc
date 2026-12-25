@@ -41,6 +41,15 @@ vec3 to_glow(vec3 linear_col) {
 #endif
 }
 
+// Lamp light on dark asphalt and grass: to_glow squeezes it on the web, so it starts out brighter there.
+float lamp_gain() {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return 2.6;
+#else
+	return 1.0;
+#endif
+}
+
 float hash21(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
 	q += dot(q, q.yzx + 33.33);

@@ -12,6 +12,8 @@ Alle auto's worden gemaakt met één algemene bouwer (`carbuilder.py`). De ontwe
 
 Wil je maar een paar auto's bouwen, zet dan hun namen achter `--`, bijvoorbeeld `... --python blender/build_cars.py -- golv volvi`.
 
+Met `--no-renders` slaat het script de voorbeeldrenders over. Dat scheelt zonder GPU een minuut per plaatje.
+
 Per auto levert dat:
 
 | Bestand | Inhoud |
@@ -37,7 +39,7 @@ Een ontwerp bestaat uit profielcurves (breedte, hoogte, onderkant, schouderlijn,
 
 ### Verkeer en politie
 
-Deze ontwerpen hebben `lod=True`: minder ringen in de carrosserie, eenvoudige banden en geen stuurwiel (~15.000 driehoeken in plaats van ~38.000). De game voegt ze per auto samen tot ongeveer 10 draw calls. Alle effen kleuren komen dan in één materiaal met vertexkleuren. Lak, glas, lampen, kenteken en zwaailichten blijven apart.
+Deze ontwerpen hebben `lod=True`: minder ringen in de carrosserie, eenvoudige banden en geen stuurwiel (~21.000 driehoeken in plaats van ~46.000). De game voegt ze per auto samen tot ongeveer 10 draw calls. Alle effen kleuren komen dan in één materiaal met vertexkleuren. Lak, glas, lampen, kenteken en zwaailichten blijven apart.
 
 | Naam | Auto | Kenmerken |
 |---|---|---|
@@ -47,11 +49,11 @@ Deze ontwerpen hebben `lod=True`: minder ringen in de carrosserie, eenvoudige ba
 | `tr_estate` | Skodo Octavio Kombi | Stationwagen met dakdragers, trekt de caravan |
 | `tr_van` | Volkswagon Transpoorter | Gesloten bestelbus (`gh_inset` en `seal_mat` maken de laadruimte vlak) |
 
-De vrachtwagen en de caravan zijn nog procedureel (de oplegger krijgt per spawn een bedrijfsnaam).
+De vrachtwagen (`truck`) en de caravan (`caravan`) staan in `trucks.py`. De vlakken met materiaal `Lettering` op de oplegger krijgen in de game een bedrijfsnaam.
 
 ## Stijl
 
-De carrosserie heeft een hoekige doorsnede met scherpe vouwlijnen: de sideskirt-rand, de schouderlijn en de rand van de motorkap of achterklep. Die vouwen zijn als *sharp* gemarkeerd, zodat ze in de game strak oplichten. Daarbovenop liggen paneelnaden, spatbordranden, een interieur achter getint glas en gedetailleerde wielen.
+De carrosserie heeft de lijnen van de jaren 80 en 90, met zacht afgeronde vouwen (`soft`), een bolle motorkap (`crown`), uitgeklopte wielkuipen (`bulge`) en een ronde neus en staart (`END_R`). Bij het exporteren bakt `carkit.bake_ao` per hoekpunt in hoeveel licht er komt; de game gebruikt dat als schaduw in naden, wielkuipen en onder de auto. Daarbovenop liggen paneelnaden, spatbordranden, een interieur achter getint glas en gedetailleerde wielen.
 
 ## Opbouw van een auto
 
@@ -59,7 +61,7 @@ De carrosserie heeft een hoekige doorsnede met scherpe vouwlijnen: de sideskirt-
 - **Cabine:** `cabin_glass`, `cabin_roof` en `cabin_seal`.
 - **Losse details:** klapkoplampen met ronde lampen, grille met lamellen, mistlampen, remkoeling, splitter, ventilatieroosters, ruitenwissers, spoiler met vleugelprofiel en derde remlicht, spiegels, sideskirts, tankdop, antenne, achterlichten met chromen ringen, diffuser met vinnen, uitlaten en kentekenplaten met houders.
 - **Paneelnaden:** `gap_*`, donkere stroken op de carrosserie.
-- **Interieur:** dashboard, stuur, kuipstoelen, middenconsole en hoedenplank.
+- **Interieur:** een bestuurder (met helm bij de coureurs), dashboard, stuur, kuipstoelen, middenconsole en hoedenplank.
 - **Wielen:** per wiel een `hub_XX` (stuurt), met daaronder `wheel_XX` (draait: band, velg, remschijf) en `caliper_XX` (draait niet mee).
 
 ## Afspraken met de game

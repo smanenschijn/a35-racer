@@ -6,6 +6,7 @@ extends Node
 
 const ROAD_LAYER := 1 << 18      # the road itself, left out of its own image
 const SMALL_LAYER := 1 << 17     # grass, debris, mist: never missed in a reflection
+const SUN_LAYER := 1 << 16       # the mirror's own sun (main.gd)
 
 var camera: Camera3D
 var mats: Array = []
@@ -25,6 +26,7 @@ func _init(p_camera: Camera3D, p_env: Environment, p_mats: Array) -> void:
 	camera = p_camera
 	_src = p_env
 	mats = p_mats
+	camera.cull_mask = 0xFFFFF & ~SUN_LAYER
 	if OS.has_feature("web") and DisplayServer.is_touchscreen_available():
 		level = 2
 	elif OS.has_feature("mobile") or OS.has_feature("web"):

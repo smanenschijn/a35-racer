@@ -137,6 +137,7 @@ class Bar:
 		draw_rect(Rect2(Vector2.ZERO, size), border, false, 2)
 		draw_set_transform(Vector2.ZERO)
 		if text != "" and font != null:
+			draw_string_outline(font, Vector2(8, size.y / 2 + font_size * 0.38), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, INK)
 			draw_string(font, Vector2(8, size.y / 2 + font_size * 0.38), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
 
 
@@ -482,8 +483,9 @@ func _build() -> void:
 	var help_panel := panel_box(PANEL, Vector4(12, 4, 12, 4))
 	help_panel.add_child(_help)
 	help_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	help_panel.offset_left = -560
-	help_panel.offset_right = 560
+	var half_w := minf(560.0, get_viewport().get_visible_rect().size.x / 2.0 - 10.0) if is_inside_tree() else 460.0
+	help_panel.offset_left = -half_w
+	help_panel.offset_right = half_w
 	help_panel.offset_top = -40
 	help_panel.offset_bottom = -6
 	help_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -733,7 +735,7 @@ func message(text: String, color: Variant = "#ffd400", big := false, duration :=
 	lb.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	lb.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_messages.add_child(holder)
-	while _messages.get_child_count() > 4:
+	while _messages.get_child_count() > (2 if compact else 3):
 		var old := _messages.get_child(0)
 		_messages.remove_child(old)
 		old.queue_free()

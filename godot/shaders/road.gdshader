@@ -133,7 +133,7 @@ void fragment() {
 		float r2 = (ds * ds + (d + 7.2) * (d + 7.2)) / 116.0;
 		lamp = night / ((1.0 + r2) * (1.0 + r2));
 	}
-	vec3 light = LAMP * lamp * 42.0 + HEAD * headlight(wp) * 30.0;
+	vec3 light = LAMP * lamp * lamp_gain() * 11.0 + HEAD * headlight(wp) * lamp_gain() * 10.0;
 	if (under) {
 		float ds = mod(s - tunnel.x, 8.0) - 4.0;
 		light += vec3(1.0, 0.86, 0.62) * (0.9 + 1.6 * exp(-ds * ds / 5.0));

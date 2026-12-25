@@ -88,111 +88,11 @@ static func _text(c: Control, font: Font, text: String, x: float, y: float, size
 
 ## Carriageway texture: u spans the asphalt (-PAVED..PAVED), v repeats every 12 m.
 ## Dutch motorway markings: solid edge lines, 3 m dash / 9 m gap between lanes, a wide hard shoulder.
-static func road() -> ImageTexture:
-	return cached("road", 1024, 512, func(c: Control) -> void:
-		var W := 1024.0
-		var H := 512.0
-		var P := Config.PAVED
-		c.draw_rect(Rect2(0, 0, W, H), Color("3b3c3f"))
-		_noise(c, W, H, 52000, 0.08)
-		var m := func(d: float) -> float: return (d + P) / (2.0 * P) * W
-		_wheel_tracks(c, m, H)
-		# Hard shoulder (and the strip left of the fast lane) a touch lighter, with patched asphalt.
-		var e: Array = Config.LANE_EDGES
-		c.draw_rect(Rect2(0, 0, m.call(e[0]), H), Color(120 / 255.0, 120 / 255.0, 110 / 255.0, 0.22))
-		c.draw_rect(Rect2(m.call(e[2]), 0, W - m.call(e[2]), H), Color(120 / 255.0, 120 / 255.0, 110 / 255.0, 0.2))
-		_patches(c, m, H, e[2] + 0.5, P - 0.6)
-		var line := func(d: float, wid: float, dash: bool) -> void:
-			var lw: float = m.call(wid) - m.call(0.0)
-			c.draw_rect(Rect2(m.call(d) - lw / 2.0, 0, lw, H * 0.25 if dash else H), Color("e9e9e2"))
-		line.call(e[0], 0.15, false)
-		line.call(e[1], 0.15, true)
-		line.call(e[2], 0.22, false)
-		# Rumble dashes along the shoulder edge line.
-		for k in 8:
-			c.draw_rect(Rect2(m.call(e[2] + 0.25), k * H / 8.0, m.call(0.35) - m.call(0.0), H / 16.0), Color(0.85, 0.85, 0.8, 0.35))
-	)
-
-
 ## Single-carriageway N-road (N35): edge lines, and the Dutch "groene as" in the centre:
 ## two solid lines with green paint between them, paved verges outside. Same width/UV layout as road().
-static func single_road() -> ImageTexture:
-	return cached("single_road", 1024, 512, func(c: Control) -> void:
-		var W := 1024.0
-		var H := 512.0
-		var P := Config.PAVED
-		c.draw_rect(Rect2(0, 0, W, H), Color("3e3f42"))
-		_noise(c, W, H, 52000, 0.08)
-		var m := func(d: float) -> float: return (d + P) / (2.0 * P) * W
-		_wheel_tracks(c, m, H)
-		var e: Array = Config.LANE_EDGES
-		# Paved verges (redresseerstroken) in a lighter, older asphalt.
-		c.draw_rect(Rect2(0, 0, m.call(e[0]), H), Color(130 / 255.0, 125 / 255.0, 112 / 255.0, 0.3))
-		c.draw_rect(Rect2(m.call(e[2]), 0, W - m.call(e[2]), H), Color(130 / 255.0, 125 / 255.0, 112 / 255.0, 0.3))
-		_patches(c, m, H, e[2] + 0.4, P - 0.5)
-		_patches(c, m, H, -P + 0.5, e[0] - 0.4)
-		var mid: float = e[1]
-		c.draw_rect(Rect2(m.call(mid - 0.25), 0, m.call(mid + 0.25) - m.call(mid - 0.25), H), Color("3f7d3a"))
-		var line := func(d: float, wid: float) -> void:
-			var lw: float = m.call(wid) - m.call(0.0)
-			c.draw_rect(Rect2(m.call(d) - lw / 2.0, 0, lw, H), Color("e9e9e2"))
-		line.call(mid - 0.25, 0.12)
-		line.call(mid + 0.25, 0.12)
-		# Edge lines: dashed (blokmarkering) as on Dutch N-roads.
-		for d in [e[0], e[2]]:
-			for k in 4:
-				var lw: float = m.call(0.15) - m.call(0.0)
-				c.draw_rect(Rect2(m.call(d) - lw / 2.0, k * H / 4.0, lw, H / 4.0 * 0.75), Color("e9e9e2"))
-	)
-
-
 ## Darker wheel tracks in the middle of each lane.
-static func _wheel_tracks(c: Control, m: Callable, H: float) -> void:
-	var w05: float = m.call(0.5) - m.call(0.0)
-	for lane in Config.LANE_CENTERS:
-		c.draw_rect(Rect2(m.call(lane - 1.1), 0, w05, H), Color(20 / 255.0, 20 / 255.0, 22 / 255.0, 0.18))
-		c.draw_rect(Rect2(m.call(lane + 0.6), 0, w05, H), Color(20 / 255.0, 20 / 255.0, 22 / 255.0, 0.18))
-
-
 ## Asphalt repairs and tar seams between d0 and d1.
-static func _patches(c: Control, m: Callable, H: float, d0: float, d1: float) -> void:
-	for i in 5:
-		var x: float = m.call(d0 + randf() * (d1 - d0))
-		var w: float = (m.call(1.2) - m.call(0.0)) * (0.5 + randf())
-		c.draw_rect(Rect2(x - w / 2, randf() * H, w, 20 + randf() * 90), Color(0.1, 0.1, 0.11, 0.25))
-	for i in 3:
-		var x: float = m.call(d0 + randf() * (d1 - d0))
-		var y := randf() * H
-		var pts := PackedVector2Array()
-		for k in 6:
-			pts.append(Vector2(x + (randf() - 0.5) * 30, y + k * 22))
-		c.draw_polyline(pts, Color(0.06, 0.06, 0.07, 0.5), 2.0)
-
-
-static func grass() -> ImageTexture:
-	return cached("grass", 256, 256, func(c: Control) -> void:
-		c.draw_rect(Rect2(0, 0, 256, 256), Color("4f6f2a"))
-		for i in 9000:
-			c.draw_rect(Rect2(randf() * 256, randf() * 256, 1, 2 + randf() * 3),
-				Color.from_hsv((70 + randf() * 40) / 360.0, 0.45, 0.25 + randf() * 0.2, 0.5))
-	)
-
-
 ## Large-scale patchwork of Twente fields, used on the ground plane.
-static func field() -> ImageTexture:
-	return cached("field", 1024, 1024, func(c: Control) -> void:
-		var colors := ["5a7a2e", "6b8a35", "4e6b28", "8a8a3a", "6f7f30", "7d6a3c", "557833"]
-		for y in range(0, 1024, 128):
-			for x in range(0, 1024, 128):
-				var ox := randf() * 30 - 15
-				c.draw_rect(Rect2(x + ox, y, 128 + 30, 128), Color(colors[randi() % colors.size()]))
-		for i in range(0, 1025, 128):
-			c.draw_line(Vector2(i, 0), Vector2(i, 1024), Color(40 / 255.0, 55 / 255.0, 20 / 255.0, 0.6), 3)
-			c.draw_line(Vector2(0, i), Vector2(1024, i), Color(40 / 255.0, 55 / 255.0, 20 / 255.0, 0.6), 3)
-		_noise(c, 1024, 1024, 60000, 0.05)
-	)
-
-
 static func concrete() -> ImageTexture:
 	return cached("concrete", 256, 256, func(c: Control) -> void:
 		c.draw_rect(Rect2(0, 0, 256, 256), Color("9c9a94"))
@@ -265,22 +165,6 @@ static func banner(text: String) -> ImageTexture:
 
 ## Guard rail (W-profile): u runs bottom → top across the beam, v along the road. Light and shadow
 ## bands fake the corrugation; a dull galvanised finish with streaks of road dirt.
-static func rail() -> ImageTexture:
-	return cached("rail", 64, 256, func(c: Control) -> void:
-		var bands := [[0.0, 0.12, 0.55], [0.12, 0.3, 0.95], [0.3, 0.42, 0.62], [0.42, 0.58, 0.4], [0.58, 0.7, 0.62],
-			[0.7, 0.88, 1.0], [0.88, 1.0, 0.6]]
-		for b in bands:
-			var v: float = b[2]
-			c.draw_rect(Rect2(b[0] * 64.0, 0, (b[1] - b[0]) * 64.0, 256), Color(0.72 * v, 0.74 * v, 0.76 * v))
-		for i in 60:
-			var y := randf() * 256
-			c.draw_rect(Rect2(0, y, 64, 1 + randf() * 3), Color(0.25, 0.22, 0.18, 0.12 + randf() * 0.15))
-		# Bolts where the sections overlap.
-		for x in [18.0, 46.0]:
-			c.draw_circle(Vector2(x, 128), 2.5, Color(0.3, 0.3, 0.32))
-	)
-
-
 ## Soft dark blob for under a car (contact shadow).
 static func blob() -> ImageTexture:
 	return cached("blob", 64, 64, func(c: Control) -> void:

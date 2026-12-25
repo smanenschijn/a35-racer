@@ -41,7 +41,7 @@ void fragment() {
 
 	float lane = floor(atan(da.y, da.x) * 42.0);
 	float line = step(0.9, rnd(vec2(lane, floor(TIME * 22.0)))) * smoothstep(0.55, 1.0, r);
-	col += vec3(0.7, 0.85, 1.0) * line * 0.17 * boost;
+	col += vec3(0.7, 0.85, 1.0) * line * 0.12 * boost;
 
 	float beat = pow(0.5 + 0.5 * sin(TIME * 7.0), 6.0);
 	col *= 1.0 - smoothstep(0.35, 1.05, r) * (slow * (0.42 + 0.1 * beat) + boost * 0.18);

@@ -67,11 +67,11 @@ void fragment() {
 	}
 	col *= mix(1.0, 0.7 + 0.6 * blades, near);
 	col *= 1.0 - 0.25 * wetness;
-	vec3 glow_ = col * HEAD * headlight(wp) * 14.0;
+	vec3 glow_ = col * HEAD * headlight(wp) * lamp_gain() * 6.0;
 	if (median && night > 0.0) {
 		float ds = mod(UV.y * 8.0 - 20.0 + 27.5, 55.0) - 27.5;
 		float r2 = ds * ds / 116.0;
-		glow_ += col * LAMP * night * 14.0 / ((1.0 + r2) * (1.0 + r2));
+		glow_ += col * LAMP * night * lamp_gain() * 6.0 / ((1.0 + r2) * (1.0 + r2));
 	}
 	ALBEDO = to_space(col);
 	ROUGHNESS = mix(0.95, 0.75, wetness);

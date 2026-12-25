@@ -40,6 +40,10 @@ PlayStation/Xbox-controller werkt ook.
 | `track.gd`, `track_builder.gd`, `landmarks.gd`, `tex.gd` | `track/*` | weg, wereld (samengevoegd per km-vak), landmarks, procedurele texturen |
 | `scenery.gd` | | kruisingen, verkeerslichten, op-/afritten, spoorwegovergang, kerken, molens, tankstation, pretparken |
 | `car_model.gd` + `shaders/car*.gdshader` | `vehicle/CarModel.ts` | auto's: één mesh per auto, deuken, krassen, vuil en stickers in de shader |
+| `mood.gd` + `shaders/sky.gdshader`, `look.gdshaderinc` | | licht, lucht, mist en natheid per etappe |
+| `mirror.gd` + `shaders/road.gdshader` | | spiegeling in het natte wegdek |
+| `roadside.gd` | | gras, riet, nevel, zonnestralen, lantaarnhalo's en ganzen rond de camera |
+| `screen_fx.gd`, `skids.gd` | | beeldeffecten bij nitro, slow motion en klappen; remsporen |
 | `livery.gd` | | stickers en liveries per coureur |
 | `debris.gd` | | losgeslagen onderdelen, wielen en scherven op de weg |
 | `effects.gd` | `fx/Particles.ts` | vonken, rook, vuur, explosies, nitro (MultiMesh) |
@@ -66,6 +70,12 @@ Godot --headless --fixed-fps 30 --path godot -- --autoshot=/tmp/x.png --autoplay
 ```bash
 Godot --path godot -s res://tests/input_test.gd    # toetsen en touch door menu's en race heen, print ok/FAIL
 ```
+
+```bash
+Godot --path godot --fixed-fps 30 res://tests/look_view.tscn -- --out=/tmp/look --shots="a:chase,0,900;b:car,1,2300,golv,35,5.5"
+```
+
+maakt foto's vanaf vaste plekken, om licht, materialen en modellen vóór en na een wijziging te vergelijken (uitleg in `tests/look_view.gd`).
 
 Lettertypen: Bangers en Russo One (SIL Open Font License), Liberation Sans (SIL Open Font License),
 DejaVu Sans (Bitstream Vera-licentie, `assets/fonts/DejaVu-LICENSE.txt`).

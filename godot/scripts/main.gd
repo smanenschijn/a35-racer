@@ -22,6 +22,7 @@ var events := EventBus.new()
 var env: Environment
 var sun: DirectionalLight3D
 var fill: DirectionalLight3D
+var mirror_sun: DirectionalLight3D
 var mood: Mood
 var mirror: Mirror
 var roadside: Roadside
@@ -32,6 +33,7 @@ var _preview_id := "rx"
 var _campaign := {}
 var _ready_done := false
 var _loading: CanvasLayer
+var _fonts: Array[Font] = []
 var _auto := {}
 # Adaptive resolution: full sharpness whenever the device keeps up, a step down only when it doesn't.
 var _scale_max := 1.0
@@ -60,6 +62,7 @@ func _ready() -> void:
 		var font: FontFile = load("res://assets/fonts/" + f)
 		font.allow_system_fallback = false # the same glyphs everywhere, so a missing one shows up here too
 		font.fallbacks = [symbols]
+		_fonts.append(font) # keep it: once freed, the next load() comes without the fallback
 	_show_loading()
 	# Two frames so the loading screen is on before the heavy lifting.
 	await get_tree().process_frame
@@ -217,6 +220,12 @@ func _setup_world() -> void:
 	fill.light_energy = 0.45
 	fill.shadow_enabled = false
 	add_child(fill)
+	# The mirror gets its own sun without shadows: nobody misses them in a puddle, and they cost half the frame.
+	sun.layers = Mirror.SMALL_LAYER
+	mirror_sun = sun.duplicate()
+	mirror_sun.shadow_enabled = false
+	mirror_sun.layers = Mirror.SUN_LAYER
+	add_child(mirror_sun)
 
 	var builder := TrackBuilder.new(track)
 	add_child(builder.build())
@@ -228,6 +237,9 @@ func _setup_world() -> void:
 func _on_stage(i: int) -> void:
 	mood.apply(i)
 	fill.light_energy = mood.current.fill
+	mirror_sun.transform = sun.transform
+	mirror_sun.light_color = sun.light_color
+	mirror_sun.light_energy = sun.light_energy
 	if mirror:
 		mirror.use(mood.current.wet > 0.0)
 		roadside.set_mood(mood.current)
@@ -457,6 +469,7 @@ func _auto_step(dt: float) -> void:
 		print("[auto] per frame: physics %.2f ms, visuals %.2f ms (sim %.1f s)" % [_auto.get("phys_us", 0) / 1000.0 / _auto.frames,
 			_auto.get("render_us", 0) / 1000.0 / _auto.frames, race.race_time])
 		var p := race.player
+		print("[auto] draw calls %d, triangles %dk" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 		print("[auto] stats %s" % str(race.stats))
 		print("[auto] screenshot %s  t=%.1fs frames=%d state=%s pos=%d/8 s=%.0f speed=%d km/u dmg=%d stars=%d timeLeft=%.0f" % [
 			_auto.shot, _auto.t, _auto.frames, race.state, race.ranking().find(p) + 1, p.s - track.features.startS,

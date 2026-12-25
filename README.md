@@ -2,7 +2,7 @@
 
 Arcade-racegame: *Destruction Derby* meets *A2 Racer*, over de N35/A35 van Raalte naar Enschede.
 Gebouwd in Godot 4.7 voor de browser, iPhone, iPad en macOS (alles in [godot/](godot/README.md)).
-Zie [docs/GDD.md](docs/GDD.md) voor het volledige game design.
+Zie [docs/GDD.md](docs/GDD.md) voor het volledige game design, [BACKLOG.md](BACKLOG.md) voor de voortgang en [CLAUDE.md](CLAUDE.md) voor alle commando's.
 
 ## Status
 
@@ -11,11 +11,15 @@ Zie [docs/GDD.md](docs/GDD.md) voor het volledige game design.
 - Echte kruisingen uit OSM met verkeerslichten (door rood = politie), kruisend verkeer, een fietsoversteek en een spoorwegovergang met slagbomen en trein
 - Op- en afritten, afgezet met hekken, pionnen, een pijlwagen en "AFGESLOTEN"-borden
 - Herkenningspunten: Blender-landmarks (raadhuis Raalte, Tokko Locco, Het Ravijn, Combiwet-tunnel, Stoomweverij, watertoren Wierden, Heraklus, Bouwhaus/IKEO, Metropool, UT, Grolsj Veste en brouwerij, Thuisbesteld) plus kerktorens, molens, een watertoren, tankstation, McDuck's, zendmast, schoorstenen, Avonturenpark Hellendoorn en De Waarbeek
+- Elke etappe zijn eigen licht: gouden uur, na de bui met regenboog en spiegelend wegdek, oranje avond, zonsondergang en het blauwe uur met lantaarns
 - 8 coureurs met eigen stickers en liveries; schade met deuken, krassen, gebarsten ruiten, vuil, onderdelen en zelfs een voorwiel die eraf vliegen, slijpvonken met rook en vuur, motorbrand en explosies
 - Verkeer, politie met wanted level, flitspalen en wegblokkades; etappes los of als "hele race", auto's vrijspelen, highscores, muziekspeler (zie [docs/muziek.md](docs/muziek.md))
 
 Kaartdata © [OpenStreetMap](https://www.openstreetmap.org/copyright)-bijdragers (ODbL). De route opnieuw opbouwen: `python3 tools/osm/build_campaign.py`
 (de OSM-snapshots en Overpass-queries staan in `tools/osm/`).
+
+Textuur van het asfalt: [Tarred Gravel](https://polyhaven.com/a/tarred_gravel) van Poly Haven (CC0). Gras, bladeren, ruis en rook komen uit
+`tools/textures/gen_textures.py`.
 
 ## Besturing
 

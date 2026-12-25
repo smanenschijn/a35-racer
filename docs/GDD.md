@@ -134,7 +134,7 @@ Voorbeelden van taunts: *"Gas geaven!"*, *"Kump wal goed!"*, *"Wat mot dat noe?"
 ## 5. Presentatie
 
 - **Visuele stijl:** moderne arcade zoals het conceptplaatje. Felle kleuren, bloom, vonken, motion blur en speed lines.
-- **Licht:** **zonsondergang** in alle etappes, het gouden uur. Landmarks zoals de Grolsj Veste zijn verlicht.
+- **Licht:** de avond valt tijdens de race. Van het gouden uur bij Raalte, via een natte weg met regenboog en een oranje avond, de zonsondergang in, tot het blauwe uur bij Enschede (tabel in [DESIGN.md](../DESIGN.md)). Landmarks zoals de Grolsj Veste zijn verlicht.
 - **Muziek:** eigen nummers in de stijl van 90s Nederlandse eurodance en happy hardcore, met Nederlandstalige zang door een vrouwenstem over de route en het beuken. Gemaakt met een AI-muziekplatform; teksten en stijlomschrijvingen staan in [muziek.md](muziek.md).
 - **Geluid:** het motorgeluid wordt gesynthetiseerd met de Web Audio API (toerental-afhankelijk). Verder crashes, metaalgeschraap langs de vangrail, sirenes en een omroeper met Twentse kreten.
 - **Taal:** Nederlands met Twentse humor.
