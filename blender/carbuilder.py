@@ -1111,7 +1111,7 @@ def interior(car, d, m, col, add):
     sp = car.sp
     zoff = d.get('seat_z', 0.0)
     dash_t = sp['cowl'] + 0.065
-    dz = car.TOP(dash_t) + 0.0 + zoff * 0.5
+    dz = car.TOP(dash_t) + min(zoff, 0.2) * 0.5
     add(ck.box('dash', (2 * car.WIDTH(dash_t) - 0.34, 0.34, 0.16), (0, y_of(dash_t), dz), m['Interior'], col=col,
                bevel_width=0.02, rotation=(math.radians(-12), 0, 0)))
     seat_t = dash_t + 0.13

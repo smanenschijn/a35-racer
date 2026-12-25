@@ -38,6 +38,8 @@ PlayStation/Xbox-controller werkt ook.
 | `vehicle.gd`, `collisions.gd` | `vehicle/Vehicle.ts`, `physics/Collisions.ts` | arcade-physics en botsingen |
 | `ai_driver.gd`, `traffic.gd`, `police.gd` | idem | rivalen, verkeer, tegenverkeer, politie en flitspalen |
 | `track.gd`, `track_builder.gd`, `landmarks.gd`, `tex.gd` | `track/*` | weg, wereld (samengevoegd per km-vak), landmarks, procedurele texturen |
+| `arch.gd` + `shaders/building.gdshader` | | bouwer voor gebouwen (muren, ramen, daken) en één materiaal voor baksteen, pannen, riet, ramen met kamers |
+| `buildings.gd` | | rijtjeshuizen, vrijstaande huizen, boerderijen, stallen, bedrijfshallen en flats |
 | `scenery.gd` | | kruisingen, verkeerslichten, op-/afritten, spoorwegovergang, kerken, molens, tankstation, pretparken |
 | `car_model.gd` + `shaders/car*.gdshader` | `vehicle/CarModel.ts` | auto's: één mesh per auto, deuken, krassen, vuil en stickers in de shader |
 | `mood.gd` + `shaders/sky.gdshader`, `look.gdshaderinc` | | licht, lucht, mist en natheid per etappe |

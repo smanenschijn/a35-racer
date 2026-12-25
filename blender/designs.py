@@ -242,7 +242,7 @@ DESIGNS = {
         glass=dict(ws_end=0.25, roof_end=0.999, rear_end=0.999, side0=0.16, side1=0.33, pillars=[]),
         splits=dict(nose=0.04, cowl=0.15, door_r=0.33, deck=0.999, tail=0.975),
         top_inset=0.05, gh_inset=0.05, seal_mat='Paint',
-        paint=rgb(0xf2f2f2), seat=(0.1, 0.1, 0.11),
+        paint=rgb(0xf2f2f2), seat=(0.1, 0.1, 0.11), seat_z=0.42,
         front='rect', grille='slats', rear='tall', bumper='black', exhaust='single', wheel_style='steel',
         red_calipers=False, extras=[],
     ),

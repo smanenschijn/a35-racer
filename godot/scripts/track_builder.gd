@@ -21,6 +21,8 @@ var track: Track
 var canals: Array = []
 var _spans: Array = []
 var _buckets := {}
+## Plots with a building on them: x, radius, z.
+var _plots: Array[Vector3] = []
 var _multi := {}
 var _mat_ids := {}
 var _fr := Track.Frame.new()
@@ -73,7 +75,11 @@ static func land_mat(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("kind", {"road": 0.0, "road_single": 1.0, "road_side": 2.0}[kind])
 		var e: Array = Config.LANE_EDGES
 		m.set_shader_parameter("lanes", Vector4(e[0], e[1], e[2], PAVED))
-	elif kind == "water" or kind == "rail":
+	elif kind == "barrier_post":
+		m.shader = load("res://shaders/building.gdshader")
+		m.set_shader_parameter("fixed_kind", Arch.STEEL)
+		m.set_shader_parameter("fixed_tint", Color("6f7674"))
+	elif kind in ["water", "rail", "barrier", "barrier_glass"]:
 		m.shader = load("res://shaders/%s.gdshader" % kind)
 	else:
 		m.shader = load("res://shaders/ground.gdshader")
@@ -401,10 +407,10 @@ func build() -> Node3D:
 	for sp in _spans:
 		_underpass(sp.c, sp.half, sp.canal, sp.rail)
 	_ditches()
-	_trees()
-	_farms()
-	_farmland()
 	_city_blocks()
+	_farms()
+	_trees()
+	_farmland()
 	_flush()
 	return root
 
@@ -473,6 +479,22 @@ func _blocked(s: float, d: float, margin := 45.0) -> bool:
 			return true
 	for lm in track.features.landmarks:
 		if absf(s - lm.s) < (700.0 if lm.id == "heuvelrug" else 190.0) and signf(lm.d) == signf(d):
+			return true
+	return false
+
+
+## Claim a round plot for a building, unless something already stands there.
+func claim(p: Vector3, r: float) -> bool:
+	for q: Vector3 in _plots:
+		if Vector2(p.x - q.x, p.z - q.z).length_squared() < (r + q.y) * (r + q.y):
+			return false
+	_plots.append(Vector3(p.x, r, p.z))
+	return true
+
+
+func _on_plot(p: Vector3) -> bool:
+	for q: Vector3 in _plots:
+		if Vector2(p.x - q.x, p.z - q.z).length_squared() < q.y * q.y:
 			return true
 	return false
 
@@ -605,13 +627,17 @@ func _noise_barrier(s0: float, s1: float, d: float) -> void:
 		if s1 - b > 40:
 			_noise_barrier(b, s1, d)
 		return
-	var wall := mat(Color("6b5a45"), 0.9)
-	wall.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var glass := mat(Color(0x9f / 255.0, 0xc4 / 255.0, 0xd0 / 255.0, 0.35), 0.1, 0.2)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
-	ribbon({"s0": s0, "s1": s1, "dL": d, "dR": d, "yL": func(s): return t.height_at(s) - 0.1, "yR": func(s): return t.height_at(s) + 2.6, "step": 4.0}, wall, true)
-	ribbon({"s0": s0, "s1": s1, "dL": d, "dR": d, "yL": func(s): return t.height_at(s) + 2.6, "yR": func(s): return t.height_at(s) + 4.2, "step": 4.0}, glass)
+	var low := func(s: float) -> float: return t.height_at(s) - 0.1
+	var mid := func(s: float) -> float: return t.height_at(s) + 2.6
+	var top := func(s: float) -> float: return t.height_at(s) + 4.2
+	ribbon({"s0": s0, "s1": s1, "dL": d, "dR": d, "yL": low, "yR": mid, "step": 4.0, "vScale": 1.0}, land_mat("barrier"), true)
+	ribbon({"s0": s0, "s1": s1, "dL": d, "dR": d, "yL": mid, "yR": top, "step": 4.0, "vScale": 1.0}, land_mat("barrier_glass"))
+	var post := _box(0.2, 4.4, 0.26)
+	var steel := land_mat("barrier_post")
+	var s := ceilf(s0 / 4.0) * 4.0
+	while s <= s1:
+		add_instance(post, steel, _place_xf(s, d, 2.1))
+		s += 4.0
 
 
 func _start_finish() -> void:
@@ -955,7 +981,9 @@ func _trees() -> void:
 			var left_near := LEFT_SINGLE - 6.0 if t.is_single(s) else LEFT_DUAL - 6.0
 			var near := VERGE + 7.0 + t.height_at(s) * 1.8 if side > 0 else left_near - t.height_at(s) * 1.8
 			var d: float = near + side * pow(randf(), 1.6) * 80
-			_tree_at(_tree_kind(s), t.point_at(s + randf() * 4, d))
+			var p := t.point_at(s + randf() * 4, d)
+			if not _on_plot(p):
+				_tree_at(_tree_kind(s), p)
 		s += 4
 	# Poplar windbreaks running away from the road now and then.
 	s = 300.0
@@ -967,7 +995,9 @@ func _trees() -> void:
 			var dir := Vector3(fr.rx, 0, fr.rz) * side
 			var along := Vector3(fr.fx, 0, fr.fz) * (randf() - 0.5) * 0.4
 			for k in 10 + randi() % 8:
-				_tree_at("populier", base + (dir + along).normalized() * k * 7.5, 1.1)
+				var p := base + (dir + along).normalized() * k * 7.5
+				if not _on_plot(p):
+					_tree_at("populier", p, 1.1)
 		s += 450 + randf() * 500
 	# Avenue trees along the side roads at junctions.
 	for j in t.features.junctions:
@@ -999,17 +1029,24 @@ func _farms() -> void:
 		var side := 1 if randf() < 0.5 else -1
 		if _blocked(s, side, 80) or _in_town(s):
 			continue
-		placed += 1
-		var d := 70 + randf() * 220 if side > 0 else -90 - randf() * 220
+		var d := 75 + randf() * 215 if side > 0 else -95 - randf() * 215
 		var p := t.point_at(s, d)
+		if not claim(p, 30.0):
+			continue
+		placed += 1
 		var fr := t.frame(s)
 		# Mostly gable end to the road, like the old farms along the lanes.
 		var yaw := fr.heading + (PI / 2 if side > 0 else -PI / 2) + (randf() - 0.5) * 0.5
 		var b := Basis(Vector3.UP, yaw)
 		var at := Vector3(p.x, 0, p.z)
-		add_instance(Props.farmhouse(randf() < 0.3), null, Transform3D(b, at))
+		add_instance(Buildings.farmhouse(randf() < 0.3), null, Transform3D(b, at))
 		var barn_at := at + b * Vector3(16 + randf() * 6, 0, -8 - randf() * 8)
-		add_instance(Props.barn(), null, Transform3D(Basis(Vector3.UP, yaw + (PI / 2 if randf() < 0.5 else 0.0)), barn_at))
+		add_instance(Buildings.barn(), null, Transform3D(Basis(Vector3.UP, yaw + (PI / 2 if randf() < 0.5 else 0.0)), barn_at))
+		# Two in five also keep a modern cowshed behind the old farm.
+		if randf() < 0.4:
+			var shed_at := at + b * Vector3(-2, 0, -58)
+			if claim(shed_at, 30.0):
+				add_instance(Buildings.cowshed(), null, Transform3D(b, shed_at))
 		# Yard trees.
 		for k in 5 + randi() % 4:
 			var a := randf() * TAU
@@ -1082,8 +1119,8 @@ const COMPANIES := [["Tukker Transport", "1d4fd8"], ["Twentse Kabel", "c4161c"],
 	["Hengelose Koek", "a0522d"], ["Thuisbesteld.nl", "ff7a00"], ["Salland Zuivel", "2a7ab8"]]
 
 
-## Towns: terraced streets and detached houses, apartment blocks closer in, and business-park halls along
-## the motorway stretches.
+## Towns: streets of terraced and detached houses with gardens, flats closer in, and business-park halls along the
+## motorway stretches. The front row stands close enough to look over the noise barrier.
 func _city_blocks() -> void:
 	var t := track
 	var f := t.features
@@ -1091,66 +1128,52 @@ func _city_blocks() -> void:
 	for st in f.stages:
 		zones.append([maxf(0, st.startS - 300), st.startS + 900])
 		zones.append([st.finishS - 1300, st.finishS + 250])
-	var roofs := ["9a3b22", "3a3a3e", "7a2f1c"]
-	for tries in 260 * 5:
-		var z: Array = zones[randi() % zones.size()]
-		var s: float = z[0] + randf() * (z[1] - z[0])
-		var side := 1 if randf() < 0.5 else -1
-		if _blocked(s, side, 50):
-			continue
-		var fr := t.frame(s)
-		var d := (85 + randf() * 240) * side if side > 0 else -(100 + randf() * 240)
-		var p := t.point_at(s, d)
-		var at := Vector3(p.x, 0, p.z)
-		var face := fr.heading + (PI / 2 if side > 0 else -PI / 2) # front towards the road
-		var r := randf()
-		if r < 0.45:
-			# A street of terraced rows, fronts to the road, back to back further out.
-			for k in 3:
-				var off := Basis(Vector3.UP, face) * Vector3(0, 0, -k * 26.0)
-				add_instance(Props.terrace(roofs[randi() % roofs.size()]), null,
-					Transform3D(Basis(Vector3.UP, face + (PI if k % 2 == 1 else 0.0)), at + off))
-		elif r < 0.75:
-			for k in 3:
-				var off := Basis(Vector3.UP, face) * Vector3((k - 1) * 18.0, 0, randf() * 6)
-				add_instance(Props.villa(roofs[randi() % roofs.size()]), null, Transform3D(Basis(Vector3.UP, face + (randf() - 0.5) * 0.2), at + off))
-				_tree_at("berk" if randf() < 0.5 else "eik", at + off + Basis(Vector3.UP, face) * Vector3(8, 0, 6))
-		elif s > f.stages[min(2, f.stages.size() - 1)].startS:
-			var c: Array = COMPANIES[randi() % COMPANIES.size()]
-			add_instance(Props.hall(c[0], Color(c[1])), null, Transform3D(Basis(Vector3.UP, face), at))
-	# A few apartment and office blocks closer to the centres.
-	var walls := ["8c7c6c", "b9b2a6", "5e4a40"]
-	var box := BoxMesh.new()
-	box.size = Vector3.ONE
-	var arr := box.get_mesh_arrays()
-	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	for i in verts.size():
-		verts[i].y += 0.5
-	arr[Mesh.ARRAY_VERTEX] = verts
-	var unit := ArrayMesh.new()
-	unit.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	for ki in walls.size():
-		var tex := Tex.facade(ki + 1, "#" + walls[ki])
-		var m := mat(Color.WHITE, 0.85, 0.0, tex[0])
-		m.emission_enabled = true
-		m.emission = Color.WHITE
-		m.emission_texture = tex[1]
-		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-		m.emission_energy_multiplier = 1.4
+	var kinds := {"flats": 60, "row": 210, "house": 150, "hall": 40}
+	for kind: String in kinds:
 		var placed := 0
-		for tries in 40 * 8:
-			if placed >= 40:
+		for tries in int(kinds[kind]) * 9:
+			if placed >= kinds[kind]:
 				break
 			var z: Array = zones[randi() % zones.size()]
 			var s: float = z[0] + randf() * (z[1] - z[0])
 			var side := 1 if randf() < 0.5 else -1
-			if _blocked(s, side, 60):
+			if _blocked(s, side, 50) or (kind == "hall" and s < f.stages[2].startS):
 				continue
-			var d := 180 + randf() * 260 if side > 0 else -200 - randf() * 260
+			var near: float = {"flats": 130.0, "row": 62.0, "house": 58.0, "hall": 85.0}[kind]
+			var d := near + pow(randf(), 1.9) * 260.0
+			if side < 0:
+				d = -d - 22.0
 			var p := t.point_at(s, d)
-			p.y = 0
-			var fr := t.frame(s)
-			var b := Basis(Vector3.UP, fr.heading + (0.0 if randf() < 0.5 else PI / 2))
-			var hh := 12 + pow(randf(), 2) * 34
-			add_instance(unit, m, Transform3D(b.scaled(Vector3(16 + randf() * 20, hh, 12 + randf() * 12)), p))
+			var at := Vector3(p.x, 0, p.z)
+			var face := t.frame(s).heading + (PI / 2 if side > 0 else -PI / 2) # front towards the road
+			var turn := Basis(Vector3.UP, face)
+			match kind:
+				"row":
+					# Two rows with the back gardens towards each other.
+					if not claim(at + turn * Vector3(0, 0, -16), 26.0):
+						continue
+					var style := randi() % Buildings.TERRACES
+					add_instance(Buildings.terrace(style), null, Transform3D(turn, at))
+					add_instance(Buildings.terrace(style), null, Transform3D(Basis(Vector3.UP, face + PI), at + turn * Vector3(0, 0, -32)))
+					for k in 4:
+						_tree_at("berk" if style > 3 else "eik", at + turn * Vector3(-10.5 + k * 7, 0, 13.0), 0.55 + randf() * 0.2)
+				"house":
+					if not claim(at, 34.0):
+						continue
+					for k in 3:
+						var off := turn * Vector3((k - 1) * 25.0, 0, randf() * 4)
+						add_instance(Buildings.house(randi() % Buildings.HOUSES), null, Transform3D(Basis(Vector3.UP, face + (randf() - 0.5) * 0.1), at + off))
+						_tree_at("berk" if randf() < 0.5 else "eik", at + off + turn * Vector3(-6, 0, 11), 0.6 + randf() * 0.3)
+						_tree_at("eik", at + off + turn * Vector3(9, 0, -13), 0.8 + randf() * 0.4)
+				"flats":
+					if not claim(at, 42.0):
+						continue
+					add_instance(Buildings.flats(randi() % Buildings.FLATS), null, Transform3D(Basis(Vector3.UP, face + (0.0 if randf() < 0.7 else PI / 2)), at))
+					for k in 5:
+						_tree_at("berk" if randf() < 0.5 else "eik", at + turn * Vector3(-28 + k * 14, 0, 23), 0.8 + randf() * 0.3)
+				"hall":
+					if not claim(at, 40.0):
+						continue
+					var c: Array = COMPANIES[randi() % COMPANIES.size()]
+					add_instance(Buildings.hall(c[0], Color(c[1])), null, Transform3D(turn, at))
 			placed += 1

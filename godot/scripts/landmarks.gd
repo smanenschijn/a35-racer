@@ -13,6 +13,39 @@ var _barges: Array = [] # {obj, phase, width}
 var _time := 0.0
 
 
+## Blender material -> [kind, share of lit rooms or gloss]: these get the building shader. Neon and see-through glass stay.
+const LOOKS := {
+	"Brick": [Arch.BRICK], "DarkBrick": [Arch.BRICK], "RedBrick": [Arch.BRICK], "SandBrick": [Arch.BRICK], "KswBrick": [Arch.BRICK],
+	"OrangeBrick": [Arch.BRICK], "Terracotta": [Arch.PLAIN], "Tile": [Arch.TILES], "Slate": [Arch.TILES], "RoofRed": [Arch.METAL],
+	"Cladding": [Arch.METAL], "Panel": [Arch.METAL], "IkeaBlue": [Arch.METAL], "Timber": [Arch.PLANKS], "DoorGreen": [Arch.PLANKS],
+	"Window": [Arch.PANE, 0.85], "Glass": [Arch.PANE, 0.12], "Facade": [Arch.GLAZING, 0.4], "GreenGlass": [Arch.GLAZING, 0.5],
+	"Grass": [Arch.LAWN], "Pine": [Arch.GREEN], "Paving": [Arch.PAVING], "Asphalt": [Arch.PAVING], "Solar": [Arch.SOLAR],
+	"Concrete": [Arch.PLAIN], "Render": [Arch.PLAIN], "Sand": [Arch.PLAIN], "Cream": [Arch.PLAIN], "Gabion": [Arch.PLAIN],
+	"White": [Arch.PLAIN, 0.4], "Porcelain": [Arch.PLAIN, 0.8], "Dark": [Arch.PLAIN, 0.3], "Steel": [Arch.STEEL], "Tank": [Arch.STEEL],
+	"TwenteRed": [Arch.STEEL], "BrightRed": [Arch.STEEL], "Yellow": [Arch.STEEL], "Orange": [Arch.STEEL], "Blue": [Arch.STEEL],
+	"SlideRed": [Arch.STEEL], "HullBlack": [Arch.STEEL], "HullRed": [Arch.STEEL], "DeckGreen": [Arch.STEEL],
+	"Seats": [Arch.PLAIN], "SeatGrey": [Arch.PLAIN],
+}
+
+static var _looks := {}
+
+
+static func _look(mat: Material) -> Material:
+	var name := mat.resource_name
+	if not LOOKS.has(name) or not mat is BaseMaterial3D:
+		return mat
+	if not _looks.has(name):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/building.gdshader")
+		m.set_shader_parameter("fixed_kind", LOOKS[name][0])
+		m.set_shader_parameter("fixed_tint", (mat as BaseMaterial3D).albedo_color)
+		if LOOKS[name].size() > 1:
+			var glassy: bool = LOOKS[name][0] in [Arch.PANE, Arch.GLAZING]
+			m.set_shader_parameter("lit_rooms" if glassy else "gloss", LOOKS[name][1])
+		_looks[name] = m
+	return _looks[name]
+
+
 ## Merge a static model into one mesh with a surface per material (far fewer draw calls).
 static func merge_static(src: Node) -> ArrayMesh:
 	var by_mat := {}
@@ -49,7 +82,7 @@ static func merge_static(src: Node) -> ArrayMesh:
 		arr[Mesh.ARRAY_NORMAL] = e[1]
 		arr[Mesh.ARRAY_INDEX] = e[2]
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		am.surface_set_material(am.get_surface_count() - 1, mat)
+		am.surface_set_material(am.get_surface_count() - 1, _look(mat))
 	return am
 
 

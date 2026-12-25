@@ -5,7 +5,6 @@
 
 ## Hierna
 - [ ] Naadloze overgang tussen de etappes, zonder laadmoment (GDD M4)
-- [ ] Geluidsschermen en dorpshuizen mooier: het zijn nu de kaalste objecten langs de weg
 - [ ] Voorbeeldrenders in `assets/renders` vernieuwen (zonder `--no-renders`, op een computer met GPU)
 
 ## Bekende fouten
@@ -20,5 +19,8 @@
 - [x] 2026-12-25: licht, lucht en weer per etappe; nat asfalt met spiegeling, regenboog, nevel, zonnestralen
 - [x] 2026-12-25: nieuwe weg-, berm-, water- en bladshaders; gras, riet en bloemen langs de weg
 - [x] 2026-12-25: alle auto's opnieuw gebouwd, met bestuurders; vrachtwagen en caravan uit Blender
+- [x] 2026-12-25: alle gebouwen vernieuwd: huizen met tuinen, boerderijen, flats, hallen, kerken met een dorp eromheen, molens,
+  tankstation, fabrieken, geluidsschermen met klimop; ramen met kamers waar 's avonds licht brandt
+- [x] 2026-12-25: de bestuurder van de bestelbus zat onder het dashboard
 - [x] 2026-12-25: remsporen, spatwater, nieuwe rook, nitrovlammen en beeldeffecten voor nitro, slow motion en klappen
 - [x] 2026-12-25: pijltjes en sterren in de HUD kwamen in de browser niet door

@@ -24,6 +24,7 @@ geef `--rendering-driver opengl3` mee.
 ## Waar staat wat
 - `godot/scripts/`: het spel; overzicht per script in [godot/README.md](godot/README.md)
 - `godot/shaders/look.gdshaderinc`: gedeelde kleurruimte, etappelicht, lantaarns, koplampen en nep-omgeving voor spiegeling
+- `godot/scripts/buildings.gd`: huizen, boerderijen, hallen en flats, gebouwd met `arch.gd`; alles deelt `shaders/building.gdshader`
 - `godot/scripts/mood.gd`: licht, lucht, mist en natheid per etappe
 - `blender/`: `designs.py` (auto's), `carbuilder.py` (bouwer), `trucks.py` (vrachtwagen, caravan), `landmarks.py`
 - Gegenereerd, nooit met de hand aanpassen: `godot/assets/models/*.glb`, `assets/blender/*.blend` (door `blender/`),
@@ -37,6 +38,9 @@ geef `--rendering-driver opengl3` mee.
 - Hexkleuren in vertexkleuren zijn sRGB (bomen, koeien, heuvels); vertexkleuren van auto's zijn al lineair en hun alfa is schaduw (AO).
 - Licht en weer horen bij de etappe, niet bij een object: voeg ze toe aan `Mood.STAGES`.
 - Materiaalnamen (`Paint`, `Glass`, `BrakeLight`, `Lettering`, ...) zijn het contract tussen Blender en `car_model.gd`.
+- Een gebouw is één mesh met één materiaal: kies het oppervlak met een soort (`Arch.BRICK`, `Arch.TILES`, ...), niet met een nieuw
+  materiaal. Landmarks uit Blender krijgen hun soort via `Landmarks.LOOKS`.
+- Reserveer de plek van een nieuw gebouw met `TrackBuilder.claim()`, anders staan er bomen of huizen doorheen.
 - Budget: nieuwe dingen meten met de prestatieregel hierboven. Etappe 5 (nat, met spiegel) is de zwaarste.
 - Fonts die je bij het starten aanpast, moet je vasthouden (`main.gd::_fonts`); anders laadt Godot ze opnieuw zonder terugvalfont.
 - Namen van merken en plaatsen zijn knipogen (Mazdo, Bouwhaus): geen echte logo's of merknamen.

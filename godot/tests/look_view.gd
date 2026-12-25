@@ -4,6 +4,7 @@ extends Node
 ##   chase,STAGE,DS[,nitro|brake|drift|heat|bullet]      behind the player, DS metres past the start, rivals ahead
 ##   cam,STAGE,S,D,H,S2,D2,H2                 free camera: from (S, D, H) looking at (S2, D2, H2), S from the start line
 ##   car,STAGE,DS,ID,YAW,DIST[,DAMAGE]        one car on the road (id from Config.CARS), camera at YAW degrees
+##   prop,STAGE,FUNC,ARG,YAW,DIST[,HEIGHT]    one building from buildings.gd in a field, e.g. prop,4,house,2,25,28
 ## --hud keeps the HUD, --touch adds the touch controls. STAGE is 0-based.
 
 var main: Node
@@ -96,6 +97,30 @@ func _shoot(shot_name: String, a: PackedStringArray) -> void:
 				c.fov = 60
 				c.look_at_from_position(from, to)
 			await _wait(frames)
+		"prop":
+			# prop,STAGE,FUNC,ARG,YAW,DIST[,HEIGHT]: one building from buildings.gd on its own in the field beside the road.
+			var made = Callable(Buildings, a[2]).callv([] if a[3] == "" else [str_to_var(a[3])])
+			var mi := MeshInstance3D.new()
+			mi.mesh = made
+			var at: Vector3 = main.track.point_at(start + 4300.0, 900.0)
+			at.y = 0.0
+			mi.position = at
+			main.add_child(mi)
+			var size: Vector3 = made.get_aabb().size
+			var ya := deg_to_rad(float(a[4]))
+			var far := float(a[5])
+			var mid := at + Vector3(0, size.y * 0.42, 0)
+			race.player.place(main.track, start + 4300.0, Config.LANE_CENTERS[1], 0.0)
+			mi.rotation.y = -deg_to_rad(30.0)
+			main.look_override = func(c: Camera3D) -> void:
+				c.fov = 45
+				c.look_at_from_position(mid + Vector3(sin(ya) * far, float(a[6]) if a.size() > 6 else far * 0.12, cos(ya) * far), mid)
+			await _wait(8)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, shot_name])
+			mi.queue_free()
+			print("[look] ", shot_name)
+			return
 		"car":
 			var v: Vehicle = race.player
 			for r: Vehicle in race.racers:

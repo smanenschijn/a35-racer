@@ -32,6 +32,9 @@ var _blinkers: Array = []
 var _time := 0.0
 var _mats := {}
 var _fr := Track.Frame.new()
+var _lath := _box(1.9, 0.1, 0.06)
+var _rail := _box(0.1, 9.2, 0.06)
+var _sail := _box(0.75, 9.2, 0.03)
 
 
 func _init(builder: TrackBuilder) -> void:
@@ -91,6 +94,14 @@ static func _quad(w: float, h: float) -> QuadMesh:
 
 
 ## World transform at road coordinates, yaw relative to the road heading (local +Z = forward, +X = left).
+## A building put together with Arch, as one mesh at `g`.
+func _put(a: Arch, g: Transform3D) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = a.commit()
+	mi.transform = g
+	root.add_child(mi)
+
+
 func _xf(s: float, d: float, up := 0.0, yaw := 0.0) -> Transform3D:
 	return b._place_xf(s, d, up, yaw)
 
@@ -585,47 +596,131 @@ func _parallel_rail(r: Dictionary) -> void:
 
 # ------------------------------------------------------------------ points of interest
 
-## Village church: brick nave, tall tower with a slate spire, clock faces and a weathercock.
+## Village church: buttressed brick nave with pointed windows, a tall tower with a slate spire, clock and weathercock,
+## and the village around it.
 func _church(p: Dictionary) -> void:
 	var g := _ground_xf(p.s, p.d)
-	var brick := _m(["7a3b2a", "8a5a44", "6e4434"][int(p.s) % 3], 0.95)
-	var roof := _m("2c2f33", 0.8)
-	var spire_m := _m(["2c2f33", "4f7a68"][int(p.s / 7) % 2], 0.6, 0.3)
-	b.add_mesh(_box(11, 9, 24), g * Transform3D(Basis(), Vector3(0, 4.5, -14)), brick)
-	var nave_roof := PrismMesh.new()
-	nave_roof.size = Vector3(12, 6, 24.5)
-	b.add_mesh(nave_roof, g * Transform3D(Basis(), Vector3(0, 12, -14)), roof)
-	b.add_mesh(_box(6, 26, 6), g * Transform3D(Basis(), Vector3(0, 13, 0)), brick)
-	b.add_mesh(_cyl(0.0, 4.4, 18, 8), g * Transform3D(Basis(Vector3.UP, PI / 8), Vector3(0, 35, 0)), spire_m)
-	b.add_mesh(_cyl(0.05, 0.05, 3, 4), g * Transform3D(Basis(), Vector3(0, 45.5, 0)), _m("c9a227", 0.3, 0.9))
-	var clock := _cyl(1.1, 1.1, 0.1, 16)
+	var a := Arch.new()
+	var brick: String = ["8a4530", "9a6248", "7a4632"][int(p.s) % 3]
+	var slate := "35383d"
+	var spire: String = [slate, "5f8f7c"][int(p.s / 7) % 2]
+	var stone := "cfc3a4"
+	var pointed := func(x: float, y: float, w: float, h: float) -> void:
+		a.quad(Vector3(x - 0.2, y - 0.2, 0.03), Vector3(x + w + 0.2, y - 0.2, 0.03), Vector3(x + w + 0.2, y + h, 0.03), Vector3(x - 0.2, y + h, 0.03), Arch.PLAIN, stone)
+		a.tri(Vector3(x - 0.2, y + h, 0.03), Vector3(x + w + 0.2, y + h, 0.03), Vector3(x + w / 2, y + h + w * 0.95, 0.03), Arch.PLAIN, stone)
+		a.window(x, y, w, h, "3a3630", stone)
+		a.quad(Vector3(x, y + h, 0.05), Vector3(x + w, y + h, 0.05), Vector3(x + w / 2, y + h + w * 0.72, 0.05), Vector3(x + w / 2, y + h + w * 0.72, 0.05), Arch.WINDOW, "3a3630", 1, 1, Vector2(w, w))
+	var nave := Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0, -16))
+	a.xf = nave
+	a.walls(26, 12, 0, 8.5, Arch.BRICK, brick)
+	a.gable(26, 12, 8.5, 16.5, 0.5, Arch.TILES, slate, Arch.BRICK, brick, stone)
+	for sd in [0.0, PI]:
+		a.side(sd, 6.0, 0.0, nave)
+		for k in 5:
+			pointed.call(-10.9 + k * 4.7, 2.2, 1.7, 3.4)
+		for k in 6:
+			a.box(-13 + k * 5.2, 0, 0.45, 0.8, 6.6, 1.0, Arch.BRICK, brick, Arch.PLAIN, stone)
+	# Choir at the back.
+	a.at(0, 0, -29)
+	a.lathe(0, 0, [[5, 0], [5, 7.6], [0.1, 13, slate, Arch.TILES]], 8, Arch.BRICK, brick, false, 0.5)
+	# Tower: corner buttresses, stone bands, belfry louvres and a clock on every side.
+	a.at(0, 0, 0)
+	a.walls(6.4, 6.4, 0, 26, Arch.BRICK, brick, false)
+	for y in [9.0, 17.5, 26.0]:
+		a.box(0, y - 0.2, 0, 6.8, 0.4, 6.8, Arch.PLAIN, stone)
+	for e in 4:
+		a.box(3.1 if e % 2 == 0 else -3.1, 0, 3.1 if e < 2 else -3.1, 1.3, 17.5, 1.3, Arch.BRICK, brick, Arch.PLAIN, stone)
 	for k in 4:
-		var a := k * PI / 2
-		b.add_mesh(clock, g * Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, PI / 2), Vector3(sin(a) * 3.05, 21, cos(a) * 3.05)), _m("e8e2cf", 0.5))
-	# Louvred belfry openings.
-	for k in 4:
-		var a := k * PI / 2
-		b.add_mesh(_box(1.4, 2.6, 0.2), g * Transform3D(Basis(Vector3.UP, a), Vector3(sin(a) * 3.0, 24.5, cos(a) * 3.0)), _m("1d1d1d", 0.9))
+		a.side(k * PI / 2, 3.2)
+		for x in [-1.7, 0.5]:
+			a.quad(Vector3(x, 21.6, 0.04), Vector3(x + 1.2, 21.6, 0.04), Vector3(x + 1.2, 24.6, 0.04), Vector3(x, 24.6, 0.04), Arch.TILES, "2a2622")
+		var ring := []
+		for q in 16:
+			ring.append(Vector3(cos(q * TAU / 16) * 1.25, 19.6 + sin(q * TAU / 16) * 1.25, 0.12))
+		for q in 16:
+			a.tri(Vector3(0, 19.6, 0.12), ring[q], ring[(q + 1) % 16], Arch.PLAIN, "ece6d4")
+		a.beam(Vector3(0, 19.6, 0.16), Vector3(0.55, 20.2, 0.16), 0.06, Arch.PLAIN, "1a1a1a")
+		a.beam(Vector3(0, 19.6, 0.16), Vector3(-0.1, 20.6, 0.16), 0.05, Arch.PLAIN, "1a1a1a")
+		if k == 0:
+			a.door(-1.1, 2.2, 3.4, "4a2f1c", stone)
+			pointed.call(-0.9, 10.5, 1.8, 3.6)
+	a.at(0, 0, 0)
+	a.lathe(0, 0, [[5.0, 25.9], [3.4, 28.5], [2.3, 33], [0.05, 46]], 8, Arch.TILES, spire, false, 0.5)
+	a.beam(Vector3(0, 45.5, 0), Vector3(0, 48.6, 0), 0.07, Arch.STEEL, "c9a227")
+	a.box(0.35, 48.4, 0, 1.1, 0.7, 0.08, Arch.STEEL, "e0b52e")
+	# The square, with a low wall round the churchyard.
+	a.ground(0, 9, 24, 14, Arch.PAVING, "8f5f4c")
+	a.ground(0, -16, 34, 36, Arch.LAWN, "5a7430")
+	a.hedge(-34, 2, -17, 1.0, true)
+	a.hedge(-34, 2, 17, 1.0, true)
+	a.hedge(-17, 17, -34, 1.0)
+	_put(a, g)
+	b.claim(g.origin + g.basis * Vector3(0, 0, -14), 24.0)
+	for k in 6:
+		b._tree_at("eik", g * Vector3(-15.0 if k % 2 == 0 else 15.0, 0, -4.0 - k * 5.0), 0.8 + randf() * 0.3)
+	# The village: a street of houses either side and a few behind.
+	for spot in [[-46, -6], [-73, -8], [44, -6], [71, -10], [-40, -44], [-12, -58], [16, -60], [44, -46], [74, -48], [-70, -46]]:
+		var at := g * Vector3(spot[0] + randf_range(-3, 3), 0, spot[1] + randf_range(-3, 3))
+		at.y = 0.0
+		if absf(p.d) < 90.0 and spot[1] > -20:
+			at -= g.basis.z * 8.0
+		if not b.claim(at, 12.0):
+			continue
+		var turn := g.basis * Basis(Vector3.UP, randf_range(-0.12, 0.12) + (0.0 if spot[1] > -20 else PI))
+		b.add_instance(Buildings.house([0, 1, 5, 4, 0, 3][randi() % 6]), null, Transform3D(turn, at))
+		b._tree_at("eik", at + turn * Vector3(8, 0, -12), 0.8)
 
 
-## Dutch smock/tower mill on a gallery, sails turning slowly.
+## Dutch smock mill: brick foot, thatched octagon with a gallery, a boat-shaped cap; the sails turn slowly.
 func _windmill(p: Dictionary) -> void:
 	var g := _ground_xf(p.s, p.d)
-	var body_m := _m(["3b3a36", "6b4a35", "50463b"][int(p.s) % 3], 0.95)
-	b.add_mesh(_cyl(2.6, 4.4, 16, 8), g * Transform3D(Basis(), Vector3(0, 8, 0)), body_m)
-	b.add_mesh(_cyl(5.6, 5.6, 0.3, 16), g * Transform3D(Basis(), Vector3(0, 6.5, 0)), _m("4a3a2a", 0.9))
-	b.add_mesh(_box(9, 7, 7), g * Transform3D(Basis(), Vector3(9, 3.5, 2)), _m("7a3b2a", 0.95))
-	var cap := SphereMesh.new()
-	cap.radius = 3.0
-	cap.height = 4.0
-	cap.radial_segments = 10
-	cap.rings = 4
-	b.add_mesh(cap, g * Transform3D(Basis(), Vector3(0, 16.5, 0)), _m("2c2a26", 0.9))
+	var a := Arch.new()
+	var skin: String = ["7a6442", "5c4a34", "6b5a3e"][int(p.s) % 3]
+	a.lathe(0, 0, [[5.0, 0], [4.7, 6.2], [4.3, 6.2, skin, Arch.THATCH], [3.5, 10.5, skin, Arch.THATCH], [2.8, 15.6]], 8, Arch.BRICK, "8a4530", false, 0.5)
+	for k in 8:
+		a.side((k + 0.5) * TAU / 8 + TAU / 16, 4.5)
+		if k % 4 == 0:
+			a.door(-0.7, 1.4, 2.6, "1f5a32")
+		elif k % 2 == 0:
+			a.window(-0.5, 2.8, 1.0, 1.3, "eeece4")
+	a.at(0, 0, 0)
+	# Gallery on struts, with a railing.
+	a.lathe(0, 0, [[4.4, 6.1], [7.0, 6.1], [7.0, 6.35], [4.2, 6.35]], 16, Arch.PLANKS, "5c4530")
+	for k in 16:
+		var d := Vector3(sin(k * TAU / 16), 0, cos(k * TAU / 16))
+		var e := Vector3(sin((k + 1) * TAU / 16), 0, cos((k + 1) * TAU / 16))
+		a.beam(d * 4.7 + Vector3.UP * 3.6, d * 6.8 + Vector3.UP * 6.1, 0.09, Arch.PLANKS, "4a3626")
+		a.beam(d * 6.9 + Vector3.UP * 6.3, d * 6.9 + Vector3.UP * 7.4, 0.05, Arch.PLAIN, "e9e6dc")
+		a.beam(d * 6.9 + Vector3.UP * 7.4, e * 6.9 + Vector3.UP * 7.4, 0.05, Arch.PLAIN, "e9e6dc")
+	# Cap, the tail poles and the white-and-green beard under the axle.
+	a.lathe(0, 0, [[3.1, 15.5], [3.2, 16.0], [2.7, 17.6], [1.5, 18.9], [0.05, 19.3]], 12, Arch.THATCH, skin, true)
+	a.box(0, 15.6, 2.7, 1.8, 1.0, 0.5, Arch.PLAIN, "1f5a32")
+	a.box(0, 16.6, 2.75, 2.2, 0.2, 0.5, Arch.PLAIN, "e9e6dc")
+	for x in [-1.6, 1.6]:
+		a.beam(Vector3(x, 16.2, -2.4), Vector3(x * 0.4, 6.9, -7.6), 0.12, Arch.PLANKS, "4a3626")
+	a.beam(Vector3(0, 16.5, -1), Vector3(0, 16.5, 3.4), 0.28, Arch.PLANKS, "33261c")
+	# Miller's house beside it.
+	a.at(13, 0, 1)
+	a.walls(10, 7, 0, 3.0, Arch.BRICK, "8a4530")
+	a.gable(10, 7, 3.0, 7.0, 0.5, Arch.TILES, "a04a30", Arch.PLANKS, "3a2e24")
+	a.at(13, 0, 4.5)
+	a.window(-4.2, 0.8, 2.2, 1.5)
+	a.door(-0.8, 1.0, 2.1, "1f5a32")
+	a.window(1.4, 0.8, 2.2, 1.5)
+	a.at(0, 0, 0)
+	a.chimney(15.5, 1, 6.2, 8.0, "8a4530")
+	a.ground(5, 2, 34, 24, Arch.LAWN, "5a7430")
+	a.ground(4, 8, 30, 4, Arch.PAVING, "8f5f4c", 0.16)
+	_put(a, g)
+	b.claim(g.origin, 26.0)
+
+
 	# Sails: a hub facing the road with four lattice blades.
 	var hub := Node3D.new()
 	hub.transform = g * Transform3D(Basis(), Vector3(0, 16.5, 3.2))
-	var blade_m := _m("d8d0bd", 0.9)
+	var blade_m := _m("b8402c", 0.9)
 	var spar_m := _m("3a2e24", 0.9)
+	var lath_m := _m("d8d0bd", 0.9)
 	for k in 4:
 		var arm := Node3D.new()
 		arm.rotation.z = k * PI / 2
@@ -635,22 +730,43 @@ func _windmill(p: Dictionary) -> void:
 		spar.material_override = spar_m
 		spar.position = Vector3(0, 6, 0)
 		arm.add_child(spar)
+		# Lattice of laths with a strip of sail cloth along the leading edge.
+		for q in 10:
+			var lath := MeshInstance3D.new()
+			lath.mesh = _lath
+			lath.material_override = lath_m
+			lath.position = Vector3(1.0, 2.6 + q * 1.0, 0.1)
+			arm.add_child(lath)
+		for x in [1.0, 1.95]:
+			var rail := MeshInstance3D.new()
+			rail.mesh = _rail
+			rail.material_override = lath_m
+			rail.position = Vector3(x, 7.1, 0.1)
+			arm.add_child(rail)
 		var sail := MeshInstance3D.new()
-		sail.mesh = _box(2.0, 9.5, 0.08)
+		sail.mesh = _sail
 		sail.material_override = blade_m
-		sail.position = Vector3(1.15, 7, 0.1)
+		sail.position = Vector3(0.6, 7.1, 0.14)
 		arm.add_child(sail)
 	root.add_child(hub)
 	_spinners.append([hub, Vector3.FORWARD, 0.6 + randf() * 0.3])
 
 
+## Concrete water tower: a ribbed shaft and a flaring tank with a row of windows under its hat.
 func _water_tower(p: Dictionary) -> void:
 	var g := _ground_xf(p.s, p.d)
-	var c := _m("b9b2a6", 0.9)
-	b.add_mesh(_cyl(3.0, 3.6, 30, 12), g * Transform3D(Basis(), Vector3(0, 15, 0)), c)
-	b.add_mesh(_cyl(7.5, 4.0, 6, 16), g * Transform3D(Basis(), Vector3(0, 32, 0)), c)
-	b.add_mesh(_cyl(7.5, 7.5, 5, 16), g * Transform3D(Basis(), Vector3(0, 37.5, 0)), _m("8f8b84", 0.9))
-	b.add_mesh(_cyl(1.0, 7.8, 2.5, 16), g * Transform3D(Basis(), Vector3(0, 41.2, 0)), _m("4a4d52", 0.7, 0.3))
+	var a := Arch.new()
+	a.lathe(0, 0, [[3.8, 0], [3.1, 8], [3.0, 29], [7.4, 34.5], [7.6, 40, "a8a296", Arch.FLATS], [7.9, 40], [7.9, 40.7, "4f5a5c", Arch.TILES], [1.0, 43.2], [1.0, 44.6], [0.05, 45.2]], 20, Arch.PLAIN, "c4bdae")
+	for k in 10:
+		var d := Vector3(sin(k * TAU / 10), 0, cos(k * TAU / 10))
+		a.beam(d * 3.75, d * 3.1 + Vector3.UP * 29, 0.22, Arch.PLAIN, "b3ac9d")
+		a.beam(d * 3.1 + Vector3.UP * 29, d * 7.5 + Vector3.UP * 34.5, 0.22, Arch.PLAIN, "b3ac9d")
+	a.side(0, 3.75)
+	a.door(-0.7, 1.4, 2.6, "33413c")
+	a.at(0, 0, 0)
+	a.ground(0, 6, 14, 20, Arch.PAVING, "8a8780")
+	_put(a, g)
+	b.claim(g.origin, 14.0)
 
 
 const FUEL_COLOURS := {
@@ -670,19 +786,44 @@ func _petrol_station(p: Dictionary) -> void:
 	var fg := Color(cols[1])
 	var h0 := t.height_at(p.s)
 	var y := h0 - 0.05
-	b.add_mesh(_box(26, 0.2, 18), g * Transform3D(Basis(), Vector3(0, y - 0.1, -4)), _m("4a4b4e", 0.9))
-	b.add_mesh(_box(16, 0.9, 10), g * Transform3D(Basis(), Vector3(0, y + 5.6, -2)), _m("f2f2f2", 0.5))
-	b.add_mesh(_box(16.1, 0.4, 10.1), g * Transform3D(Basis(), Vector3(0, y + 5.4, -2)), TrackBuilder.mat(bg, 0.5))
-	for x in [-6.0, 6.0]:
-		for z in [-5.5, 1.5]:
-			b.add_mesh(_box(0.4, 5.2, 0.4), g * Transform3D(Basis(), Vector3(x, y + 2.6, z)), _m("d9d9d9", 0.5, 0.4))
-	for x in [-3.0, 3.0]:
-		b.add_mesh(_box(0.8, 1.7, 0.5), g * Transform3D(Basis(), Vector3(x, y + 0.85, -2)), TrackBuilder.mat(bg, 0.5))
-	b.add_mesh(_box(12, 4.0, 7), g * Transform3D(Basis(), Vector3(0, y + 2.0, -13)), _m("e6e2da", 0.8))
-	b.add_mesh(_box(11.8, 2.0, 0.1), g * Transform3D(Basis(), Vector3(0, y + 2.0, -9.45)), _m("26323b", 0.15, 0.3))
+	var a := Arch.new()
+	a.box(0, -0.2, -4, 30, 0.2, 24, Arch.PLAIN, "6b6a66", Arch.PAVING, "6a6965")
+	# Canopy with a lit underside and the colours of the brand around it.
+	a.slab(0, 5.1, -2, 17, 1.0, 11, Arch.STEEL, "f0f0ec")
+	for r in [[0.0, 3.56, 17.1], [0.0, -7.56, 17.1]]:
+		a.box(r[0], 5.3, r[1], r[2], 0.5, 0.08, Arch.GLOW, cols[0])
+	for x in [-8.56, 8.56]:
+		a.box(x, 5.3, -2, 0.08, 0.5, 11.1, Arch.GLOW, cols[0])
+	for x in [-5.0, 0.0, 5.0]:
+		for z in [-4.5, 0.5]:
+			a.slab(x, 5.02, z, 1.1, 0.07, 1.1, Arch.GLOW, "fff2d8")
+	for x in [-5.0, 5.0]:
+		for z in [-5.0, 1.0]:
+			a.box(x, 0, z, 0.4, 5.1, 0.4, Arch.STEEL, "d9d9d9")
+		# Pumps on an island.
+		a.box(x, 0, -2, 1.4, 0.18, 5.0, Arch.PLAIN, "b8b4a8")
+		for z in [-3.2, -0.8]:
+			a.box(x, 0.18, z, 0.55, 1.75, 0.95, Arch.STEEL, cols[0])
+			for e in [-0.29, 0.29]:
+				a.box(x + e, 1.15, z, 0.03, 0.5, 0.7, Arch.GLOW, "9fc4d8")
+			a.beam(Vector3(x + 0.3, 1.5, z + 0.4), Vector3(x + 0.5, 0.5, z + 0.3), 0.03, Arch.PLAIN, "151515")
+	# Shop: a glass front, crates of flowers and firewood outside, a car wash next door.
+	a.box(-1, 0, -13, 14, 3.9, 7.5, Arch.BRICK, "b9a48a", Arch.PLAIN, "5a5a5a")
+	a.box(-1, 3.4, -13, 14.6, 0.9, 8.1, Arch.STEEL, cols[0])
+	a.side(0, -9.22)
+	a.quad(Vector3(-6.4, 0.1, 0), Vector3(4.4, 0.1, 0), Vector3(4.4, 3.2, 0), Vector3(-6.4, 3.2, 0), Arch.WINDOW, "e8e8e4", 1, 1, Vector2(10.8, 3.1))
+	for x in [-5.4, -4.2, 2.4, 3.6]:
+		a.box(x, 0, 0.6, 1.0, 0.7, 0.7, Arch.GREEN, ["b8402c", "c9a227", "b03a7a", "5d7a30"][int(absf(x)) % 4])
+	a.at(0, 0, 0)
+	a.box(11, 0, -12, 6, 4.2, 9.5, Arch.METAL, "e4e4e0", Arch.PLAIN, "5a5a5a")
+	a.box(11, 0, -7.2, 4.0, 3.2, 0.12, Arch.PLAIN, "15191c")
+	a.box(11, 3.4, -7.2, 6.1, 0.8, 0.2, Arch.STEEL, cols[0])
+	a.hedge(-15, 15, -17.5, 1.3)
+	_put(a, g * Transform3D(Basis(), Vector3(0, y, 0)))
+	b.claim(g.origin, 26.0)
 	# Pylon with the brand and fuel prices, facing the traffic.
 	var py := g * Transform3D(Basis(), Vector3(9, 0, 6))
-	b.add_mesh(_box(0.5, 9, 0.5), py * Transform3D(Basis(), Vector3(0, y + 4.5, 0)), _m("d9d9d9", 0.5, 0.4))
+	b.add_mesh(_box(0.5, 9, 0.3), py * Transform3D(Basis(), Vector3(0, y + 4.5, 0)), _m("d9d9d9", 0.5, 0.4))
 	var board := _tex_m(Tex.brand(brand, bg, fg), 0.6)
 	b.add_mesh(_box(3.2, 1.6, 0.4), py * Transform3D(Basis(), Vector3(0, y + 8.2, 0)), TrackBuilder.mat(bg, 0.5))
 	for k in [-1.0, 1.0]:
@@ -702,9 +843,36 @@ func _snack_bar(p: Dictionary) -> void:
 	b.add_mesh(_box(6.2, 3.2, 0.5), py * Transform3D(Basis(), Vector3(0, 20.5, 0)), TrackBuilder.mat(bg, 0.5))
 	for k in [-1.0, 1.0]:
 		b.add_mesh(_quad(6.0, 3.0), py * Transform3D(Basis(Vector3.UP, (PI / 2) * (1 - k)), Vector3(0, 20.5, k * 0.26)), board, false)
-	b.add_mesh(_box(16, 4.5, 12), g * Transform3D(Basis(), Vector3(0, 2.25, -8)), _m("8a5a44", 0.9))
-	b.add_mesh(_box(16.4, 0.8, 12.4), g * Transform3D(Basis(), Vector3(0, 4.8, -8)), TrackBuilder.mat(bg, 0.6))
-	b.add_mesh(_box(14, 1.8, 0.1), g * Transform3D(Basis(), Vector3(0, 2.0, -1.95)), _m("26323b", 0.15, 0.3))
+	var a := Arch.new()
+	var bh := bg.to_html(false)
+	a.at(0, 0, -8)
+	a.walls(18, 13, 0, 4.4, Arch.BRICK, "7a5a48", false)
+	a.box(0, 4.4, 0, 18.6, 0.9, 13.6, Arch.STEEL, "35322e", Arch.PLAIN, "5a5a5a")
+	a.box(0, 4.55, 0, 18.7, 0.18, 13.7, Arch.GLOW, "ffd200")
+	a.box(-4.5, 0, 5.2, 6, 6.6, 4, Arch.PLANKS, "8a5a34", Arch.PLAIN, "5a5a5a")
+	a.box(-4.5, 5.0, 7.25, 3.6, 1.2, 0.1, Arch.GLOW, bh)
+	a.at(0, 0, -1.5)
+	a.window(0.0, 0.4, 8.4, 2.9, "35322e", "")
+	a.at(-4.5, 0, -0.8)
+	a.window(-2.3, 0.1, 4.6, 2.7, "35322e", "")
+	for s2 in [PI / 2, -PI / 2]:
+		a.side(s2, 9.0, 0.0, Transform3D(Basis(), Vector3(0, 0, -8)))
+		a.window(-5.0, 0.6, 4.2, 2.5, "35322e", "")
+		a.window(0.6, 0.6, 4.2, 2.5, "35322e", "")
+	# Terrace with parasols, and cars in the car park.
+	a.at(0, 0, 0)
+	a.ground(0, 2, 34, 34, Arch.PAVING, "77756f")
+	for k in 3:
+		var x := 1.5 + k * 3.2
+		a.lathe(x, 1.8, [[0.05, 0], [0.05, 2.1], [1.4, 2.0, bh], [0.0, 2.6]], 8, Arch.PLAIN, "e8e4d8")
+		a.lathe(x, 1.8, [[0.6, 0.75], [0.0, 0.76]], 8, Arch.PLANKS, "8a5a34")
+	for k in 5:
+		var hx: String = ["33363a", "c8ccd0", "a02020", "1e2a44", "e0e0dc"][k]
+		a.box(-13 + k * 3.0, 0.35, 8.5, 1.75, 0.6, 4.1, Arch.STEEL, hx)
+		a.box(-13 + k * 3.0, 0.95, 8.3, 1.5, 0.5, 2.2, Arch.GLAZING, "20262a", Arch.STEEL, hx)
+	a.hedge(-17, 17, -15, 1.1)
+	_put(a, g)
+	b.claim(g.origin, 24.0)
 
 
 ## Radio mast: red and white sections with blinking red aircraft lights.
@@ -722,11 +890,31 @@ func _mast(p: Dictionary) -> void:
 	_blinkers.append([beacon, 1.5, randf()])
 
 
+## An old mill: tapering brick chimney with iron bands beside the engine house.
 func _chimney(p: Dictionary) -> void:
 	var g := _ground_xf(p.s, p.d)
-	b.add_mesh(_cyl(1.4, 2.6, 46, 12), g * Transform3D(Basis(), Vector3(0, 23, 0)), _m("7a3b2a", 0.95))
-	b.add_mesh(_cyl(1.6, 1.6, 1.5, 12), g * Transform3D(Basis(), Vector3(0, 45.5, 0)), _m("2b2b2b", 0.9))
-	b.add_mesh(_box(28, 10, 18), g * Transform3D(Basis(), Vector3(-14, 5, -6)), _m("8a6a54", 0.95))
+	var a := Arch.new()
+	_stack(a, 0, 0, 46.0, 2.5, "8a4530")
+	a.at(-19, 0, -7)
+	a.walls(30, 18, 0, 9, Arch.BRICK, "8d5a42")
+	a.gable(30, 18, 9, 13.5, 0.5, Arch.TILES, "7a3a28", Arch.BRICK, "8d5a42")
+	for sd in [0.0, PI]:
+		a.side(sd, 9.0, 0.0, Transform3D(Basis(), Vector3(-19, 0, -7)))
+		for k in 7:
+			a.window(-13.6 + k * 4.0, 1.4, 2.4, 5.4, "33413c", "c8b890")
+	a.at(0, 0, 0)
+	a.ground(-10, -4, 48, 34, Arch.PAVING, "7a6a60")
+	_put(a, g)
+	b.claim(g.origin + g.basis * Vector3(-12, 0, -6), 26.0)
+
+
+func _stack(a: Arch, x: float, z: float, h: float, r: float, hex: String) -> void:
+	a.at(0, 0, 0)
+	a.lathe(x, z, [[r * 1.35, 0], [r * 1.35, 4], [r, 4.6], [r * 0.6, h - 3], [r * 0.78, h - 2], [r * 0.78, h - 0.4], [r * 0.5, h, "1a1614"], [0.05, h - 0.5, "1a1614"]], 14, Arch.BRICK, hex, true)
+	for k in 5:
+		var y := h * (0.2 + k * 0.15)
+		var rr := lerpf(r, r * 0.6, (y - 4.6) / (h - 7.6)) + 0.06
+		a.lathe(x, z, [[rr, y], [rr, y + 0.25]], 14, Arch.STEEL, "4a3a32", true)
 
 
 ## Theme park on the horizon: a big wheel, a looping coaster and colourful roofs.
@@ -775,11 +963,28 @@ func _theme_park(p: Dictionary) -> void:
 	b.add_mesh(_box(70, 1.0, 1.6), g * Transform3D(Basis(Vector3.FORWARD, 0.55), Vector3(70, 20, -20)), red)
 	for k in 6:
 		b.add_mesh(_box(0.6, 6 + k * 6.5, 0.6), g * Transform3D(Basis(), Vector3(45 + k * 9.5, (6 + k * 6.5) / 2.0, -20)), steel)
-	# Big-top tents.
+	# Big tops with striped roofs and flags, and a row of stalls under them.
+	var a := Arch.new()
 	for k in 5:
-		var tent := _cyl(0.0, 7.0, 7.0, 10)
-		b.add_mesh(tent, g * Transform3D(Basis(), Vector3(-80 + k * 22, 7, -40 - (k % 2) * 14)), _m(gondola_cols[k], 0.7))
-		b.add_mesh(_cyl(7.0, 7.0, 4.0, 10), g * Transform3D(Basis(), Vector3(-80 + k * 22, 2, -40 - (k % 2) * 14)), _m("f2f2f2", 0.8))
+		var x := -80.0 + k * 22
+		var z := -40.0 - (k % 2) * 14
+		for q in 12:
+			var c0 := Vector3(sin(q * TAU / 12), 0, cos(q * TAU / 12))
+			var c1 := Vector3(sin((q + 1) * TAU / 12), 0, cos((q + 1) * TAU / 12))
+			var o := Vector3(x, 0, z)
+			var hx: String = gondola_cols[k] if q % 2 == 0 else "f0ece0"
+			a.quad(o + c0 * 7.4 + Vector3.UP * 4, o + c1 * 7.4 + Vector3.UP * 4, o + c1 * 2.4 + Vector3.UP * 7.4, o + c0 * 2.4 + Vector3.UP * 7.4, Arch.PLAIN, hx)
+			a.tri(o + c0 * 2.4 + Vector3.UP * 7.4, o + c1 * 2.4 + Vector3.UP * 7.4, o + Vector3.UP * 12, Arch.PLAIN, hx)
+			a.quad(o + c0 * 7.0, o + c1 * 7.0, o + c1 * 7.4 + Vector3.UP * 4, o + c0 * 7.4 + Vector3.UP * 4, Arch.PLAIN, "f0ece0" if q % 2 == 0 else hx, 0.6)
+		a.beam(Vector3(x, 12, z), Vector3(x, 15, z), 0.08, Arch.STEEL, "d0d0d0")
+		a.box(x + 0.9, 14.0, z, 1.8, 0.9, 0.06, Arch.PLAIN, gondola_cols[(k + 2) % 6])
+	for k in 12:
+		var x := -84.0 + k * 9.0
+		a.box(x, 0, -18, 6, 2.6, 3.5, Arch.PLANKS, "e8e0cc", Arch.PLAIN, gondola_cols[k % 6])
+		a.box(x, 0.9, -16.2, 5, 1.3, 0.08, Arch.GLOW, "ffd890")
+		a.quad(Vector3(x - 3.2, 2.3, -14.8), Vector3(x + 3.2, 2.3, -14.8), Vector3(x + 3.2, 3.1, -16.4), Vector3(x - 3.2, 3.1, -16.4), Arch.PLAIN, gondola_cols[(k + 1) % 6])
+	a.ground(-10, -30, 170, 60, Arch.PAVING, "8f7a66")
+	_put(a, g)
 	# Its name on a big board towards the road.
 	var board := _tex_m(Tex.banner(String(p.name).to_upper()), 0.6)
 	b.add_mesh(_quad(46, 7.2), g * Transform3D(Basis(), Vector3(0, 9, 30)), board)
@@ -833,43 +1038,60 @@ func _heath(p: Dictionary) -> void:
 		b.add_instance(wool, Props.foliage_material(), g * Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(0.55, 0.7, 0.75)), Vector3.ZERO), null, false)
 
 
-## XL Businesspark Twente: huge distribution centres with dock doors and logos.
+## XL Businesspark Twente: huge distribution centres with a row of docks and lorries backed up to them.
 func _business_park(p: Dictionary) -> void:
 	var names := [["Twentse Pakketten", "e36a00"], ["Almelo XL", "1d4fd8"], ["Thuisbesteld.nl", "ff7a00"], ["Saksen Koel", "2a7ab8"]]
 	for k in names.size():
-		var g := _ground_xf(p.s - 300 + k * 200, p.d + signf(p.d) * (k % 2) * 60)
+		var g := _ground_xf(p.s - 300 + k * 200, p.d + signf(p.d) * ((k % 2) * 60 + 20))
 		var c: Array = names[k]
-		var hall := Props.hall(c[0], Color(c[1]))
-		b.add_instance(hall, null, g * Transform3D(Basis().scaled(Vector3(2.2, 1.2, 2.0)), Vector3.ZERO))
-		# Lorries backed up to the docks.
-		for t2 in 5:
-			b.add_mesh(_box(2.5, 3.6, 13.5), g * Transform3D(Basis(), Vector3(-40 + t2 * 18, 1.9, 40)), _m(["e6e6e6", "1d4fd8", "c4161c"][t2 % 3], 0.6))
+		b.claim(g.origin, 62.0)
+		b.add_instance(Buildings.hall(c[0], Color(c[1]), true), null, g)
 
 
 ## Urenco Almelo (here "Uranco"): long white cascade halls behind a fence, one with the logo.
 func _urenco(p: Dictionary) -> void:
 	var g := _ground_xf(p.s, p.d)
-	var white := _m("e8e8e4", 0.6)
-	var blue := _m("1f4a8a", 0.5)
+	var a := Arch.new()
 	for k in 4:
-		b.add_mesh(_box(110, 13, 34), g * Transform3D(Basis(), Vector3(-60 + k * 10, 6.5, -20 - k * 42)), white)
-		b.add_mesh(_box(110.2, 2.0, 34.2), g * Transform3D(Basis(), Vector3(-60 + k * 10, 12.0, -20 - k * 42)), blue)
-	b.add_mesh(_cyl(1.6, 2.0, 48, 12), g * Transform3D(Basis(), Vector3(30, 24, -110)), _m("c9c5bc", 0.8))
+		var x := -60.0 + k * 10
+		var z := -20.0 - k * 42
+		a.box(x, 0, z, 110, 1.0, 34, Arch.PLAIN, "77746e")
+		a.box(x, 1.0, z, 110, 10.4, 34, Arch.METAL, "e8e8e4", Arch.PLAIN, "8a8d8c")
+		a.box(x, 11.4, z, 110.3, 1.8, 34.3, Arch.STEEL, "1f4a8a", Arch.PLAIN, "8a8d8c")
+		for q in 9:
+			a.box(x - 48 + q * 12, 13.2, z, 3.4, 2.0, 9, Arch.METAL, "a5abae")
+		a.at(x, 0, z + 17)
+		for q in 6:
+			a.box(-46 + q * 18, 0, 0.05, 4.4, 4.8, 0.12, Arch.METAL, "1f4a8a" if q % 3 == 0 else "b8bcbe")
+			a.window(-41 + q * 18, 6.6, 8.0, 1.6, "3a3d40", "")
+		a.at(0, 0, 0)
+	a.box(38, 0, -12, 26, 10.2, 14, Arch.OFFICE, "d8d4c8", Arch.PLAIN, "5a5a5a")
+	a.lathe(30, -110, [[2.1, 0], [1.6, 48], [1.75, 48], [1.75, 49.5]], 14, Arch.PLAIN, "d0ccc2", true)
+	a.lathe(30, -110, [[1.8, 43], [1.75, 46]], 14, Arch.STEEL, "c4161c", true)
+	for k in 41:
+		a.box(-120 + k * 6, 0, 12, 0.12, 3.2, 0.12, Arch.STEEL, "7f8688")
+	for y in [0.4, 1.1, 1.8, 2.5, 3.1]:
+		a.box(0, y, 12, 240, 0.04, 0.04, Arch.STEEL, "8f9496")
+	a.ground(-20, -70, 200, 190, Arch.PAVING, "84827c")
+	_put(a, g)
 	_company_sign(g, "URANCO", Color("1f4a8a"), Color.WHITE, Vector3(0, 7, 20), 16)
-	# Security fence.
-	for k in 40:
-		b.add_mesh(_box(0.12, 3.2, 0.12), g * Transform3D(Basis(), Vector3(-120 + k * 6, 1.6, 12)), _m("8a8d90", 0.5, 0.6))
-	b.add_mesh(_box(240, 2.6, 0.05), g * Transform3D(Basis(), Vector3(0, 1.6, 12)), _m("9aa0a6", 0.6, 0.5))
 
 
 ## Thales in Hengelo ("Thalus"): radar works with the test tower and a turning radar on top.
 func _thales(p: Dictionary) -> void:
 	var g := _ground_xf(p.s, p.d)
-	b.add_instance(Props.hall("THALUS", Color("0a2a6b")), null, g * Transform3D(Basis().scaled(Vector3(1.8, 1.3, 1.6)), Vector3(-40, 0, -30)))
-	b.add_instance(Props.hall("Radar & Sensoren", Color("0a2a6b")), null, g * Transform3D(Basis().scaled(Vector3(1.2, 1.0, 1.2)), Vector3(50, 0, -50)))
+	b.add_instance(Buildings.hall("THALUS", Color("0a2a6b")), null, g * Transform3D(Basis(), Vector3(-34, 0, -26)))
+	b.add_instance(Buildings.hall("Radar & Sensoren", Color("0a2a6b")), null, g * Transform3D(Basis(), Vector3(50, 0, -40)))
 	var steel := _m("d9dcdf", 0.4, 0.6)
-	b.add_mesh(_box(8, 42, 8), g * Transform3D(Basis(), Vector3(10, 21, 10)), _m("c9c5bc", 0.85))
-	b.add_mesh(_box(12, 3, 12), g * Transform3D(Basis(), Vector3(10, 43.5, 10)), steel)
+	var a := Arch.new()
+	a.box(10, 0, 10, 8, 40.8, 8, Arch.OFFICE, "cfcabc")
+	for x in [6.0, 14.0]:
+		for z in [6.0, 14.0]:
+			a.box(x, 0, z, 1.0, 42, 1.0, Arch.PLAIN, "a8a498")
+	a.slab(10, 41.0, 10, 13, 0.5, 13, Arch.STEEL, "4a5054")
+	a.box(10, 41.5, 10, 12, 3.2, 12, Arch.GLAZING, "7a9298", Arch.STEEL, "8f9496")
+	a.ground(10, 10, 16, 16, Arch.PAVING, "84827c")
+	_put(a, g)
 	var radar := Node3D.new()
 	radar.transform = g * Transform3D(Basis(), Vector3(10, 46.5, 10))
 	var dish := MeshInstance3D.new()
@@ -889,31 +1111,59 @@ func _thales(p: Dictionary) -> void:
 	_blinkers.append([beacon, 1.2, 0.3])
 
 
-## Stork in Hengelo ("Storq"): old brick machine works with saw-tooth roofs and a chimney.
+## Stork in Hengelo ("Storq"): old brick machine works with glazed saw-tooth roofs and a chimney.
 func _stork(p: Dictionary) -> void:
 	var g := _ground_xf(p.s, p.d)
-	var brick := _m("7a3b2a", 0.95)
-	for k in 6:
-		b.add_mesh(_box(18, 12, 70), g * Transform3D(Basis(), Vector3(-50 + k * 18, 6, -30)), brick)
-		var saw := PrismMesh.new()
-		saw.left_to_right = 0.0
-		saw.size = Vector3(18, 5, 70)
-		b.add_mesh(saw, g * Transform3D(Basis(), Vector3(-50 + k * 18, 14.5, -30)), _m("3a3b3e", 0.8))
-	b.add_mesh(_cyl(1.8, 3.0, 60, 12), g * Transform3D(Basis(), Vector3(70, 30, -10)), brick)
-	b.add_mesh(_cyl(2.0, 2.0, 2.0, 12), g * Transform3D(Basis(), Vector3(70, 60, -10)), _m("2b2b2b", 0.9))
+	var a := Arch.new()
+	var brick := "8a4530"
+	for k in 7:
+		var x := -58.0 + k * 18
+		a.box(x, 0, -30, 18, 11, 70, Arch.BRICK, brick)
+		# One tooth: a steep glazed north side, a long tiled slope, brick ends.
+		a.quad(Vector3(x - 9, 11, 5), Vector3(x - 9, 11, -65), Vector3(x - 7.5, 16.5, -65), Vector3(x - 7.5, 16.5, 5), Arch.GLAZING, "8aa0a4")
+		a.quad(Vector3(x + 9, 11, 5), Vector3(x + 9, 11, -65), Vector3(x - 7.5, 16.5, -65), Vector3(x - 7.5, 16.5, 5), Arch.TILES, "4a3a34")
+		a.tri(Vector3(x - 9, 11, 5.0), Vector3(x + 9, 11, 5.0), Vector3(x - 7.5, 16.5, 5.0), Arch.BRICK, brick)
+		a.tri(Vector3(x + 9, 11, -65), Vector3(x - 9, 11, -65), Vector3(x - 7.5, 16.5, -65), Arch.BRICK, brick)
+		a.at(x, 0, 5)
+		a.box(-9, 0, 0.1, 1.0, 11.6, 0.6, Arch.BRICK, brick, Arch.PLAIN, "c8b890")
+		if k == 3:
+			a.box(0, 0, 0.05, 7, 7, 0.15, Arch.PLANKS, "22452c")
+		else:
+			for q in 3:
+				a.window(-7.2 + q * 5.0, 1.6, 3.6, 6.4, "33413c", "c8b890")
+		a.box(0, 9.4, 0.06, 18, 0.35, 0.12, Arch.PLAIN, "c8b890")
+		a.at(0, 0, 0)
+	_stack(a, 70, -10, 60.0, 2.9, brick)
+	a.at(0, 0, 0)
+	a.ground(0, 14, 150, 18, Arch.PAVING, "7a6a60")
+	_put(a, g)
 	_company_sign(g, "STORQ", Color("0b6b2e"), Color.WHITE, Vector3(-10, 22, 6), 22)
 
 
-## Twence waste-to-energy plant: big boxy halls, a tall chimney with a plume.
+## Twence waste-to-energy plant: stepped halls with a lit staircase tower, pipes, a tall striped chimney with a plume.
 func _twence(p: Dictionary) -> void:
 	var g := _ground_xf(p.s, p.d)
-	var grey := _m("9aa3ab", 0.6, 0.3)
-	var green := _m("2a7a3a", 0.6)
-	b.add_mesh(_box(60, 32, 40), g * Transform3D(Basis(), Vector3(-20, 16, -30)), grey)
-	b.add_mesh(_box(60.2, 4, 40.2), g * Transform3D(Basis(), Vector3(-20, 30, -30)), green)
-	b.add_mesh(_box(40, 18, 30), g * Transform3D(Basis(), Vector3(35, 9, -20)), grey)
-	b.add_mesh(_cyl(2.2, 3.2, 90, 14), g * Transform3D(Basis(), Vector3(10, 45, -60)), _m("dcdcdc", 0.6))
-	b.add_mesh(_cyl(2.4, 2.4, 3, 14), g * Transform3D(Basis(), Vector3(10, 89, -60)), _m("c4161c", 0.6))
+	var a := Arch.new()
+	a.box(-20, 0, -30, 60, 28, 40, Arch.METAL, "a4adb4", Arch.PLAIN, "6d6f70")
+	a.box(-20, 28, -30, 60.3, 4, 40.3, Arch.STEEL, "2a7a3a", Arch.PLAIN, "6d6f70")
+	a.box(-20, 32, -34, 30, 7, 20, Arch.METAL, "7d868c", Arch.PLAIN, "6d6f70")
+	a.box(35, 0, -20, 50, 18, 30, Arch.METAL, "c0c6ca", Arch.PLAIN, "6d6f70")
+	a.box(35, 16.6, -20, 50.3, 1.6, 30.3, Arch.STEEL, "2a7a3a", Arch.PLAIN, "6d6f70")
+	a.box(8, 0, -8.5, 6, 34, 5, Arch.GLAZING, "7a9a8c", Arch.PLAIN, "6d6f70")
+	a.at(35, 0, -5)
+	for k in 5:
+		a.box(-20 + k * 10, 0, 0.1, 6, 7, 0.3, Arch.METAL, "2a7a3a" if k % 2 == 0 else "5a6266")
+		a.box(-20 + k * 10, 8.2, 0.4, 0.8, 0.3, 0.6, Arch.GLOW, "ffd8a0")
+	a.at(-20, 0, -10)
+	for k in 6:
+		a.window(-26 + k * 9, 9, 6, 1.8, "3a3d40", "")
+	a.at(0, 0, 0)
+	for k in 3:
+		a.lathe(44 + k * 9.5, -46, [[4, 0], [4, 17], [0.1, 19]], 16, Arch.STEEL, "d0d4d4", true)
+		a.beam(Vector3(10, 24 - k * 2, -52), Vector3(44 + k * 9.5, 18, -46), 0.7, Arch.STEEL, "b8bec0")
+	a.lathe(10, -60, [[3.3, 0], [2.4, 78], [2.35, 82, "c4161c"], [2.3, 86], [2.25, 90, "c4161c"], [2.4, 90], [2.4, 91]], 16, Arch.PLAIN, "dcdcd8", true)
+	a.ground(0, -22, 150, 90, Arch.PAVING, "7c7a75")
+	_put(a, g)
 	_company_sign(g, "TWENSE ENERGIE", Color("2a7a3a"), Color.WHITE, Vector3(-20, 22, -9.5), 26)
 	plumes.append(g * Vector3(10, 92, -60))
 
